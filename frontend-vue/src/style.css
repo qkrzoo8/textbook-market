@@ -256,7 +256,8 @@ button.link-plain { background: none; color: #8a1f2b; padding: 0; font-size: 13p
 .notes li:first-child { border-top: 0; }
 .note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; background: none; color: #61718a; text-align: left; padding: 12px 4px; border-radius: 0; }
 .notes li.unread .note { color: #17233a; font-weight: 600; }
-.notes li.unread .note::before { content: "●"; color: #2455ad; font-size: 10px; }
+.notes li.unread .note { padding-left: 18px; position: relative; }
+.notes li.unread .note::before { content: ""; position: absolute; left: 4px; top: 19px; width: 7px; height: 7px; border-radius: 50%; background: #2455ad; }
 .heart { margin-left: auto; background: white; color: #b83b47; border: 1px solid #f0c9cd; padding: 5px 12px; border-radius: 99px; font-size: 13px; }
 .heart.on { background: #fde7e9; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 10px; }
