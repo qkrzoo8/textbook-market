@@ -56,3 +56,20 @@ test("후기: 평점은 1~5 정수만", async () => {
   await complete();
   for (const rating of [0, 6, 3.5, "5"]) assert.equal((await review(buyer, { rating })).status, 400);
 });
+
+test("판매자 평점: 후기가 쌓이면 판매글에 평균 평점과 후기 수가 표시된다", async () => {
+  let l = (await t.call("GET", `/listings/${listing.id}`)).body;
+  assert.equal(l.sellerRating, null);
+  assert.equal(l.sellerReviewCount, 0);
+  await accept();
+  await complete();
+  await review(buyer, { rating: 4 });
+  const l2 = await t.createListing(seller.token, { title: "두 번째 책" });
+  const r2 = (await t.requestBuy(other.token, l2.id)).body;
+  await t.call("POST", `/requests/${r2.id}/accept`, { token: seller.token });
+  await t.call("POST", `/listings/${l2.id}/complete`, { token: seller.token });
+  await t.call("POST", `/requests/${r2.id}/review`, { token: other.token, body: { rating: 5 } });
+  l = (await t.call("GET", `/listings/${l2.id}`)).body;
+  assert.equal(l.sellerRating, 4.5);
+  assert.equal(l.sellerReviewCount, 2);
+});

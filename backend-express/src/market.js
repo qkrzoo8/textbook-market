@@ -11,9 +11,11 @@ const notFound = (what = "교재를") => new ApiError(404, "NOT_FOUND", `${what}
 const forbidden = (msg) => new ApiError(403, "FORBIDDEN", msg);
 const invalidState = (msg) => new ApiError(409, "INVALID_STATE", msg);
 
-// 판매글 조회의 공통 SELECT (판매자 이름, 대기 요청 수 포함)
+// 판매글 조회의 공통 SELECT (판매자 이름, 대기 요청 수, 판매자 평점 포함)
 const LISTING_SELECT = `SELECT l.*, u.name AS seller_name,
-       (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count
+       (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count,
+       (SELECT ROUND(AVG(v.rating), 1) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_rating,
+       (SELECT COUNT(*) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_review_count
   FROM listings l JOIN users u ON u.id = l.seller_id`;
 
 export function createMarket(db) {
@@ -57,6 +59,8 @@ export function createMarket(db) {
       id: row.id,
       sellerId: row.seller_id,
       sellerName: row.seller_name,
+      sellerRating: row.seller_rating,
+      sellerReviewCount: row.seller_review_count,
       title: row.title,
       author: row.author,
       course: row.course,
