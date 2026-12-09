@@ -64,6 +64,20 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   });
 
   api.get("/me", (req, res) => res.json(auth.currentUser(req)));
+  api.patch("/me", (req, res) => {
+    const user = auth.currentUser(req);
+    const input = parseBody(req.body, { name: { type: "string", required: true, min: 2, max: 20, label: "이름" } });
+    res.json(users.rename(user.id, input.name));
+  });
+  api.post("/me/password", (req, res) => {
+    const user = auth.currentUser(req);
+    const input = parseBody(req.body, {
+      currentPassword: { type: "string", required: true, max: 72, raw: true, label: "현재 비밀번호" },
+      newPassword: { type: "string", required: true, min: 8, max: 72, raw: true, label: "새 비밀번호" },
+    });
+    users.changePassword(user.id, input.currentPassword, input.newPassword);
+    res.status(204).end();
+  });
   api.get("/me/listings", (req, res) => res.json(market.myListings(auth.currentUser(req))));
   api.get("/me/requests", (req, res) => res.json(market.myRequests(auth.currentUser(req))));
 

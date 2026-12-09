@@ -34,6 +34,22 @@ export function createUserRepo(db) {
         throw e;
       }
     },
+    // 이름 변경
+    rename(id, name) {
+      db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, id);
+      return toPublic(byId.get(id));
+    },
+
+    // 비밀번호 변경: 현재 비밀번호가 맞아야 하고, 새 비밀번호는 달라야 한다
+    changePassword(id, currentPassword, newPassword) {
+      const u = byId.get(id);
+      const ok = timingSafeEqual(hashPassword(currentPassword, u.password_salt), Buffer.from(u.password_hash));
+      if (!ok) throw new ApiError(400, "WRONG_PASSWORD", "현재 비밀번호가 맞지 않습니다.");
+      if (currentPassword === newPassword) throw new ApiError(400, "SAME_PASSWORD", "새 비밀번호가 현재 비밀번호와 같습니다.");
+      const salt = randomBytes(16);
+      db.prepare("UPDATE users SET password_salt = ?, password_hash = ? WHERE id = ?").run(salt, hashPassword(newPassword, salt), id);
+    },
+
     verify(email, password) {
       const u = byEmail.get(email);
       const ok = timingSafeEqual(
