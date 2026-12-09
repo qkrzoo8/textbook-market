@@ -9,6 +9,7 @@ import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
 import { createReviews } from "./reviews.js";
 import { createCourses } from "./courses.js";
 import { createNotifications } from "./notifications.js";
+import { createFavorites } from "./favorites.js";
 import { parseBody, idParam } from "./validate.js";
 
 const LISTING_SPEC = {
@@ -32,6 +33,7 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   const reviews = createReviews(db);
   const courses = createCourses(db);
   const notifications = createNotifications(db);
+  const favorites = createFavorites(db);
 
   const app = express();
   app.disable("x-powered-by");
@@ -160,6 +162,16 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   api.post("/requests/:id/cancel", (req, res) =>
     res.json(market.cancelRequest(idParam(req.params.id), auth.currentUser(req))),
   );
+
+  // ---------- 찜 ----------
+  api.put("/listings/:id/favorite", (req, res) => res.json(favorites.add(idParam(req.params.id), auth.currentUser(req))));
+  api.delete("/listings/:id/favorite", (req, res) =>
+    res.json(favorites.remove(idParam(req.params.id), auth.currentUser(req))),
+  );
+  api.get("/me/favorites", (req, res) => {
+    const user = auth.currentUser(req);
+    res.json(market.listByIds(favorites.listingIds(user.id), user));
+  });
 
   // ---------- 거래 후기 ----------
   api.post("/requests/:id/review", (req, res) => {

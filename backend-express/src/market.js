@@ -16,7 +16,8 @@ const invalidState = (msg) => new ApiError(409, "INVALID_STATE", msg);
 const LISTING_SELECT = `SELECT l.*, u.name AS seller_name, c.code AS college_code, c.name AS college_name,
        (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count,
        (SELECT ROUND(AVG(v.rating), 1) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_rating,
-       (SELECT COUNT(*) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_review_count
+       (SELECT COUNT(*) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_review_count,
+       (SELECT COUNT(*) FROM favorites f WHERE f.listing_id = l.id) AS favorite_count
   FROM listings l JOIN users u ON u.id = l.seller_id LEFT JOIN colleges c ON c.id = l.college_id`;
 
 export const CATEGORIES = ["GENERAL", "MAJOR", "ELECTIVE"];
@@ -81,6 +82,7 @@ export function createMarket(db) {
       hidden: Boolean(row.hidden),
       hiddenReason: isOwner || isAdmin ? row.hidden_reason : undefined,
       pendingCount: row.pending_count,
+      favoriteCount: row.favorite_count,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -188,6 +190,16 @@ export function createMarket(db) {
       }));
     },
 
+    // 주어진 id 순서대로 (숨김 글은 볼 수 있는 사람에게만)
+    listByIds(ids, viewer) {
+      const out = [];
+      for (const id of ids) {
+        const row = q.listing.get(id);
+        if (row && (!row.hidden || viewer.id === row.seller_id || viewer.role === "ADMIN")) out.push(shapeListing(row, viewer));
+      }
+      return out;
+    },
+
     myListings(user) {
       return db
         .prepare(
@@ -208,6 +220,7 @@ export function createMarket(db) {
           )
           .get(id, viewer.id);
         listing.myRequest = mine ? shapeRequest(mine) : null;
+        listing.favorited = Boolean(db.prepare("SELECT 1 FROM favorites WHERE user_id=? AND listing_id=?").get(viewer.id, id));
       }
       return listing;
     },
