@@ -73,3 +73,16 @@ test("판매자 평점: 후기가 쌓이면 판매글에 평균 평점과 후기
   assert.equal(l.sellerRating, 4.5);
   assert.equal(l.sellerReviewCount, 2);
 });
+
+test("판매자 후기 목록: 누구나 조회할 수 있고 없는 사용자는 404", async () => {
+  await accept();
+  await complete();
+  await review(buyer, { rating: 3, comment: "보통" });
+  const r = await t.call("GET", `/users/${seller.user.id}/reviews`);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.count, 1);
+  assert.equal(r.body.rating, 3);
+  assert.equal(r.body.items[0].buyerName, "구매자");
+  assert.equal(r.body.seller.email, undefined);
+  assert.equal((await t.call("GET", "/users/9999/reviews")).status, 404);
+});

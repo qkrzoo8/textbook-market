@@ -139,6 +139,8 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
     res.status(201).json(reviews.create(idParam(req.params.id), input, user));
   });
 
+  api.get("/users/:id/reviews", (req, res) => res.json(reviews.forSeller(idParam(req.params.id))));
+
   // ---------- 신고 ----------
   api.post("/listings/:id/reports", (req, res) => {
     const user = auth.currentUser(req);

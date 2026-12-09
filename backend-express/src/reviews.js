@@ -43,5 +43,21 @@ export function createReviews(db) {
         throw e;
       }
     },
+
+    // 판매자가 받은 후기 (공개)
+    forSeller(sellerId) {
+      const seller = db.prepare("SELECT id, name FROM users WHERE id = ?").get(sellerId);
+      if (!seller) throw new ApiError(404, "NOT_FOUND", "사용자를 찾을 수 없습니다.");
+      const items = db
+        .prepare(
+          `SELECT v.*, b.name AS buyer_name, l.title AS listing_title
+             FROM reviews v JOIN users b ON b.id = v.buyer_id JOIN listings l ON l.id = v.listing_id
+            WHERE v.seller_id = ? ORDER BY v.id DESC LIMIT 100`,
+        )
+        .all(sellerId)
+        .map(shape);
+      const avg = items.length ? Math.round((items.reduce((a, r) => a + r.rating, 0) / items.length) * 10) / 10 : null;
+      return { seller: { id: seller.id, name: seller.name }, rating: avg, count: items.length, items };
+    },
   };
 }
