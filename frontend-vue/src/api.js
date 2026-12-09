@@ -87,7 +87,7 @@ export const api = {
   accept: (rid) => request(`/requests/${rid}/accept`, { method: "POST" }),
   reject: (rid) => request(`/requests/${rid}/reject`, { method: "POST" }),
   cancel: (rid) => request(`/requests/${rid}/cancel`, { method: "POST" }),
-  notifications: () => request("/me/notifications"),
+  notifications: (unreadOnly = false) => request(`/me/notifications${unreadOnly ? "?unread=1" : ""}`),
   unreadCount: () => request("/me/notifications/unread-count"),
   readNotification: (nid) => request(`/me/notifications/${nid}/read`, { method: "POST" }),
   readAllNotifications: () => request("/me/notifications/read-all", { method: "POST" }),
