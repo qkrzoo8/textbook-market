@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, LISTING_LABEL } from "../api";
-import { run, fetchData } from "../ui";
+import { fetchData } from "../ui";
 const s = ref(null);
 onMounted(() => fetchData(async () => (s.value = await api.adminStats())));
 </script>

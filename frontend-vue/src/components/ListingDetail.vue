@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { api, getSession, newIdempotencyKey, won, when, stars, CONDITION_LABEL, CATEGORY_LABEL, ACTION_LABEL } from "../api";
-import { ui, run, go, notify, fetchData } from "../ui";
+import { ui, run, go, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 import ReportBox from "./ReportBox.vue";
 import ReviewForm from "./ReviewForm.vue";
@@ -20,7 +20,6 @@ const isAdmin = computed(() => me.value?.role === "ADMIN");
 const myActive = computed(() =>
   ["PENDING", "ACCEPTED"].includes(listing.value?.myRequest?.status) ? listing.value.myRequest : null,
 );
-const terminal = computed(() => ["SOLD", "WITHDRAWN"].includes(listing.value?.status));
 
 async function load() {
   listing.value = await api.listing(props.id);

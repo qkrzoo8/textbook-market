@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, won, when } from "../api";
-import { run, fetchData } from "../ui";
+import { fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 const items = ref([]);
 onMounted(() => fetchData(async () => (items.value = await api.myListings())));
