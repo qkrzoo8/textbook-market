@@ -137,6 +137,14 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS ix_notifications_user ON notifications(user_id, read_at);
 
+-- 찜: 사용자당 교재당 하나
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id     INTEGER NOT NULL REFERENCES users(id),
+  listing_id  INTEGER NOT NULL REFERENCES listings(id),
+  created_at  TEXT    NOT NULL,
+  PRIMARY KEY (user_id, listing_id)
+);
+
 CREATE INDEX IF NOT EXISTS ix_reports_status ON reports(status);
 CREATE INDEX IF NOT EXISTS ix_requests_listing ON purchase_requests(listing_id);
 CREATE INDEX IF NOT EXISTS ix_requests_buyer   ON purchase_requests(buyer_id);
