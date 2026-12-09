@@ -8,7 +8,12 @@ import { openDb } from "./db.js";
 import { createApp } from "./app.js";
 
 const db = openDb();
-const app = createApp({ db, jwtSecret: process.env.JWT_SECRET, tokenTtl: Number(process.env.TOKEN_TTL ?? 7200) });
+const app = createApp({
+  db,
+  jwtSecret: process.env.JWT_SECRET,
+  tokenTtl: Number(process.env.TOKEN_TTL ?? 7200),
+  log: process.env.ACCESS_LOG !== "0",
+});
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), process.env.STATIC_DIR || "../../frontend-vue/dist");
 if (existsSync(dist)) {

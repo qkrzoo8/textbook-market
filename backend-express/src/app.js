@@ -26,7 +26,7 @@ const LISTING_SPEC = {
   description: { type: "string", max: 2000, default: "", label: "설명" },
 };
 
-export function createApp({ db, jwtSecret, tokenTtl, clock } = {}) {
+export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) {
   const users = createUserRepo(db);
   const auth = createAuth({ users, secretHex: jwtSecret, ttl: tokenTtl });
   const market = createMarket(db);
@@ -52,6 +52,16 @@ export function createApp({ db, jwtSecret, tokenTtl, clock } = {}) {
     next();
   });
   app.use(express.json({ limit: "64kb" }));
+  // 요청 기록: 방법, 경로, 상태 코드, 처리 시간 (배포 환경에서 journalctl 로 확인)
+  if (log)
+    app.use((req, res, next) => {
+      const start = process.hrtime.bigint();
+      res.on("finish", () => {
+        const ms = Number(process.hrtime.bigint() - start) / 1e6;
+        console.log(`${new Date().toISOString()} ${req.method} ${req.originalUrl} ${res.statusCode} ${ms.toFixed(1)}ms`);
+      });
+      next();
+    });
   const api = express.Router();
 
   // 배포 확인용: DB 연결까지 확인한다
