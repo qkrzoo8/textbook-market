@@ -5,7 +5,7 @@ import { createUserRepo } from "./users.js";
 import { createAuth } from "./auth.js";
 import { createMarket, LISTING_STATUS } from "./market.js";
 import { createIdempotency } from "./idempotency.js";
-import { createReports, REPORT_REASONS } from "./reports.js";
+import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
 import { parseBody, idParam } from "./validate.js";
 
 const LISTING_SPEC = {
@@ -146,6 +146,25 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
       reason: { type: "string", max: 200, default: "", label: "사유" },
     });
     res.json(market.setHidden(idParam(req.params.id), input, user));
+  });
+
+  api.get("/admin/reports", (req, res) => {
+    auth.requireAdmin(auth.currentUser(req));
+    const status = typeof req.query.status === "string" ? req.query.status : "";
+    if (status && !REPORT_STATUS.includes(status)) throw new ApiError(400, "BAD_INPUT", "status 값이 올바르지 않습니다.");
+    res.json(reports.list({ status }));
+  });
+
+  const NOTE_SPEC = { note: { type: "string", max: 200, default: "", label: "처리 메모" } };
+  api.post("/admin/reports/:id/resolve", (req, res) => {
+    const user = auth.currentUser(req);
+    auth.requireAdmin(user);
+    res.json(reports.resolve(idParam(req.params.id), parseBody(req.body ?? {}, NOTE_SPEC), user));
+  });
+  api.post("/admin/reports/:id/dismiss", (req, res) => {
+    const user = auth.currentUser(req);
+    auth.requireAdmin(user);
+    res.json(reports.dismiss(idParam(req.params.id), parseBody(req.body ?? {}, NOTE_SPEC), user));
   });
 
   api.use((_, res) => res.status(404).json({ code: "NOT_FOUND", message: "API 경로가 없습니다." }));
