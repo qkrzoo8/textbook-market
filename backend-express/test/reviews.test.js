@@ -86,3 +86,13 @@ test("판매자 후기 목록: 누구나 조회할 수 있고 없는 사용자�
   assert.equal(r.body.seller.email, undefined);
   assert.equal((await t.call("GET", "/users/9999/reviews")).status, 404);
 });
+
+test("내 구매 요청 목록에 후기 작성 여부가 표시된다", async () => {
+  await accept();
+  await complete();
+  let mine = (await t.call("GET", "/me/requests", { token: buyer.token })).body;
+  assert.equal(mine[0].review, null);
+  await review(buyer, { rating: 5 });
+  mine = (await t.call("GET", "/me/requests", { token: buyer.token })).body;
+  assert.equal(mine[0].review.rating, 5);
+});

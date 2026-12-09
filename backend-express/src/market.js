@@ -75,8 +75,11 @@ export function createMarket(db) {
       updatedAt: row.updated_at,
     };
   }
+  const reviewOf = db.prepare("SELECT id, rating FROM reviews WHERE request_id = ?");
   function shapeRequest(r) {
+    const review = r.status === "COMPLETED" ? reviewOf.get(r.id) : null;
     return {
+      review: review ? { id: review.id, rating: review.rating } : null,
       id: r.id,
       listingId: r.listing_id,
       buyerId: r.buyer_id,
