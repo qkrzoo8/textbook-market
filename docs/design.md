@@ -87,6 +87,7 @@ stateDiagram-v2
 | 신고 | `POST /api/listings/:id/reports` | 판매자가 아닌 회원 | 공개된 글, 같은 글에 내 OPEN 신고 없음 | 신고 | 401, 403, 404, 409 `DUPLICATE_REPORT` |
 | 신고 처리 | `POST /api/admin/reports/:id/resolve` | 관리자 | 신고 `OPEN` | 같은 글의 OPEN 신고 전부 → `RESOLVED`, 글 숨김, 이력 | 403, 409 |
 | 신고 기각 | `POST /api/admin/reports/:id/dismiss` | 관리자 | 신고 `OPEN` | 신고 → `DISMISSED` | 403, 409 |
+| 계정 정지 | `PATCH /api/admin/users/:id/suspension` | 관리자 | 대상이 관리자·본인이 아님, 현재 값과 다름 | 정지 플래그, 대상의 대기 요청 → `CANCELED`, 판매중 글 숨김, 이력 | 403, 409 |
 | 숨김/해제 | `PATCH /api/admin/listings/:id/visibility` | 관리자 | 현재 값과 다름 | 판매글 + 이력 | 403, 409 |
 
 ### 설계 결정
@@ -152,6 +153,7 @@ erDiagram
         blob password_salt
         blob password_hash "scrypt 32B"
         text role "USER | ADMIN"
+        int suspended "0 | 1"
         text created_at
     }
     colleges {
@@ -290,6 +292,9 @@ erDiagram
 | POST | `/api/requests/:id/review` | 필요 | 거래 후기 `{rating 1~5, comment}` |
 | GET | `/api/users/:id/reviews` | - | 판매자가 받은 후기·평균 평점 |
 | POST | `/api/listings/:id/reports` | 필요 | 신고 `{reason, detail}` |
+| GET | `/api/admin/users?q=` | 관리자 | 회원 목록과 활동 수 |
+| PATCH | `/api/admin/users/:id/suspension` | 관리자 | 계정 정지/해제 `{suspended}` |
+| GET | `/api/admin/stats` | 관리자 | 운영 통계 |
 | GET | `/api/admin/reports?status=` | 관리자 | 신고 목록 (대기 중 먼저) |
 | POST | `/api/admin/reports/:id/resolve` | 관리자 | 신고 처리 + 글 숨김 `{note}` |
 | POST | `/api/admin/reports/:id/dismiss` | 관리자 | 신고 기각 `{note}` |
@@ -301,5 +306,6 @@ erDiagram
 - 채팅·결제·사진 업로드는 범위 밖입니다(직거래 전제). 판매자에게 남기는 메시지(300자)로 대신합니다.
 - 거래 완료는 판매자 단독 기록이며, 구매자 확인 단계는 없습니다. 대신 완료 후 구매자가 후기(평점)를 남겨 판매자 신뢰도를 보여줍니다.
 - JWT는 탭의 sessionStorage에 저장합니다. 토큰 폐기(서버 측 로그아웃) 목록은 없어 만료 시간(기본 2시간)까지 유효합니다.
+- 계정 정지 시 이미 예약중(ACCEPTED)인 거래는 자동으로 풀지 않습니다. 상대방이 취소하거나 관리자가 글을 숨겨 정리합니다.
 - 로그인 시도 제한은 이메일 기준이라, 여러 이메일을 번갈아 시도하는 공격(IP 기준 제한)은 막지 않습니다.
 - Node 단일 프로세스와 SQLite 파일 하나를 전제로 합니다. 여러 서버로 확장하면 DB 교체가 필요합니다.
