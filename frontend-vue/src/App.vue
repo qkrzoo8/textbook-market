@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, watchEffect } from "vue";
 import { getSession, onSessionChange, clearSession } from "./api";
 import { ui, go, notify } from "./ui";
 import AuthPanel from "./components/AuthPanel.vue";
@@ -37,6 +37,22 @@ const view = computed(() => {
   if (a === "users" && b) return { name: "seller", id: Number(b) };
   return { name: "home" };
 });
+// 화면마다 브라우저 탭 제목을 바꿔 뒤로가기 기록과 스크린리더에서 구분되게 한다
+const TITLES = {
+  home: "단과대학 선택",
+  list: "교재 목록",
+  detail: "교재 상세",
+  form: "판매 등록",
+  login: "로그인",
+  myListings: "내 판매",
+  myRequests: "내 구매 요청",
+  myFavorites: "찜한 교재",
+  notifications: "알림",
+  account: "내 정보",
+  admin: "관리자",
+  seller: "판매자 후기",
+};
+watchEffect(() => (document.title = `${TITLES[view.value.name] || "책다리"} | 책다리`));
 const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications", "account"].includes(view.value.name));
 
 const mainEl = ref(null);
