@@ -1,0 +1,17 @@
+# systemd 서비스 예시. /etc/systemd/system/textbook-market.service 로 복사해 사용합니다.
+# User 와 WorkingDirectory 는 JCloud 인스턴스의 계정·경로에 맞게 고치세요.
+[Unit]
+Description=Textbook Market (Express + Vue)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/textbook-market/backend-express
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=3
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

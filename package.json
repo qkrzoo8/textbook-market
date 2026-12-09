@@ -1,0 +1,12 @@
+{
+  "name": "textbook-market",
+  "private": true,
+  "description": "중고 교재 거래 웹서비스 (웹서비스설계 Term Project)",
+  "scripts": {
+    "install:all": "npm ci --prefix backend-express && npm ci --prefix frontend-vue",
+    "build": "npm run build --prefix frontend-vue",
+    "seed": "npm run seed --prefix backend-express",
+    "start": "npm start --prefix backend-express",
+    "test": "npm test --prefix backend-express"
+  }
+}

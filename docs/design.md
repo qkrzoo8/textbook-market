@@ -1,0 +1,184 @@
+# 설계: 중고 교재 거래 서비스 "책다리"
+
+> **한 문장 정의**: 학생이 다 쓴 교재를 판매 등록하면, 다른 학생이 구매를 요청하고 판매자가 한 명을 골라 예약한 뒤 직거래 후 거래 완료를 기록하는 서비스.
+
+## 1. 사용자와 역할
+
+| 역할 | 할 수 있는 일 |
+| --- | --- |
+| 비로그인 방문자 | 교재 목록·상세·진행 기록 조회, 검색 |
+| 회원(USER) | 판매 등록·수정·삭제·판매 중지, 다른 사람 교재에 구매 요청·취소, 내가 받은 요청 수락·거절, 예약 해제, 거래 완료 |
+| 관리자(ADMIN) | 회원 기능 + 부적절한 판매글 숨김/해제, 숨김 글 포함 전체 조회 |
+
+판매자/구매자는 별도 역할이 아니라 **데이터 소유권**으로 구분합니다. 교재의 `seller_id`가 본인이면 판매자, 요청의 `buyer_id`가 본인이면 구매자입니다.
+
+## 2. 상태 전이
+
+### 판매글 (listings.status)
+
+```mermaid
+stateDiagram-v2
+    [*] --> ON_SALE: 판매 등록 (회원)
+    ON_SALE --> RESERVED: 요청 수락 (판매자)
+    RESERVED --> ON_SALE: 예약 해제 (판매자) / 예약 취소 (구매자)
+    RESERVED --> SOLD: 거래 완료 (판매자)
+    ON_SALE --> WITHDRAWN: 판매 중지 (판매자)
+    ON_SALE --> [*]: 삭제 (판매자, 요청 기록 없을 때만)
+    SOLD --> [*]
+    WITHDRAWN --> [*]
+```
+
+### 구매 요청 (purchase_requests.status)
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING: 구매 요청 (구매자)
+    PENDING --> ACCEPTED: 수락 (판매자)
+    PENDING --> REJECTED: 거절 (판매자) / 다른 요청 수락·판매 중지 시 자동
+    PENDING --> CANCELED: 취소 (구매자 본인)
+    ACCEPTED --> COMPLETED: 거래 완료 (판매자)
+    ACCEPTED --> CANCELED: 예약 취소 (구매자 본인)
+    ACCEPTED --> REJECTED: 예약 해제 (판매자)
+    REJECTED --> [*]
+    CANCELED --> [*]
+    COMPLETED --> [*]
+```
+
+`SOLD`, `WITHDRAWN`, `REJECTED`, `CANCELED`, `COMPLETED`는 **종료 상태**이며 어떤 API로도 바꿀 수 없습니다.
+
+관리자 숨김(`hidden`)은 거래 상태와 독립된 플래그입니다. 숨김 상태에서는 목록·상세에서 사라지고(판매자·관리자 제외) 새 요청과 수락이 막힙니다.
+
+## 3. 행동별 실행 주체와 조건
+
+서버는 모든 상태 변경에서 **인증 → 존재·공개 여부 → 권한 → 상태·조건 → 저장** 순서로 검사합니다. (`backend-express/src/market.js`)
+
+| 행동 | API | 실행 주체 | 허용 조건 | 함께 바뀌는 데이터 (한 트랜잭션) | 거절 응답 |
+| --- | --- | --- | --- | --- | --- |
+| 판매 등록 | `POST /api/listings` | 회원 | 필수값·가격 범위(0~1,000,000) 유효 | 판매글 + 이력 | 400, 401 |
+| 정보 수정 | `PUT /api/listings/:id` | 판매자 | `ON_SALE` | 판매글 + 이력 | 403, 409 |
+| 삭제 | `DELETE /api/listings/:id` | 판매자 | `ON_SALE` **그리고** 구매 요청 기록 0건 | 판매글·이력 삭제 | 403, 409 `HAS_REQUESTS` |
+| 판매 중지 | `POST /api/listings/:id/withdraw` | 판매자 | `ON_SALE` | 판매글 → `WITHDRAWN`, 대기 요청 전부 `REJECTED` | 403, 409 |
+| 구매 요청 | `POST /api/listings/:id/requests` | 판매자가 아닌 회원 | `ON_SALE`, 숨김 아님, 내 진행 중(PENDING/ACCEPTED) 요청 없음 | 요청 + 이력 | 403, 404, 409 `INVALID_STATE`/`DUPLICATE_REQUEST` |
+| 요청 수락 | `POST /api/requests/:id/accept` | 판매자 | 요청 `PENDING`, 판매글 `ON_SALE`, 숨김 아님 | 요청 → `ACCEPTED`, 판매글 → `RESERVED`, **같은 교재의 다른 대기 요청 → `REJECTED`**, 이력 | 403, 409 |
+| 요청 거절 | `POST /api/requests/:id/reject` | 판매자 | 요청 `PENDING` | 요청 + 이력 | 403, 409 |
+| 요청 취소 | `POST /api/requests/:id/cancel` | 요청한 구매자 본인 | 요청 `PENDING` 또는 `ACCEPTED` | 요청 → `CANCELED`, (ACCEPTED였다면) 판매글 → `ON_SALE` | 403, 409 |
+| 예약 해제 | `POST /api/listings/:id/release` | 판매자 | 판매글 `RESERVED` | 수락 요청 → `REJECTED`, 판매글 → `ON_SALE` | 403, 409 |
+| 거래 완료 | `POST /api/listings/:id/complete` | 판매자 | 판매글 `RESERVED`, 수락 요청 존재 | 요청 → `COMPLETED`, 판매글 → `SOLD` | 403, 409 |
+| 숨김/해제 | `PATCH /api/admin/listings/:id/visibility` | 관리자 | 현재 값과 다름 | 판매글 + 이력 | 403, 409 |
+
+### 설계 결정
+
+- **예약 후 수정 금지**: 판매자가 수락한 뒤 가격을 올리면 구매자가 동의한 조건이 바뀌므로, 수정은 `ON_SALE`에서만 허용합니다.
+- **삭제 대신 판매 중지**: 구매 요청이 한 번이라도 있었던 교재를 지우면 구매자의 요청 기록이 사라집니다. 그래서 이 경우 삭제를 거절하고 `WITHDRAWN`(비활성화)을 안내합니다.
+- **수락 시 다른 요청 자동 거절**: 한 권은 한 명에게만 팔 수 있으므로, 수락·예약·나머지 거절을 하나의 트랜잭션으로 묶었습니다. 중간에 실패하면 모두 되돌립니다.
+- **예약이 풀리면 다시 판매중**: 자동 거절된 다른 구매자는 교재가 다시 `ON_SALE`이 되면 새로 요청할 수 있습니다(이전 요청을 되살리지 않음 — 이미 다른 데 샀을 수 있으므로).
+- **완료는 판매자가 기록**: 직거래 후 판매자가 완료를 누릅니다. 구매자 확인 단계는 범위에서 제외했습니다(한계 참고).
+
+## 4. 중복 요청·일관성 처리
+
+| 상황 | 처리 방법 | 위치 |
+| --- | --- | --- |
+| 같은 교재에 같은 구매자가 두 번 요청 | 사전 조회로 409, 그리고 **부분 UNIQUE 인덱스** `uq_active_request(listing_id, buyer_id) WHERE status IN ('PENDING','ACCEPTED')`가 최종 방어 | `db.js`, `market.js` |
+| 한 교재에 수락이 두 번 | 조건부 UPDATE(`... WHERE status='PENDING'`) 후 바뀐 행이 1개가 아니면 409, 그리고 `uq_one_accepted` 인덱스 | `market.js` `mustChange()` |
+| 등록 버튼 연타·네트워크 재전송 | 폼마다 `Idempotency-Key` 헤더(UUID). 같은 키면 처음 응답을 재전송(`Idempotent-Replayed: true`) | `idempotency.js`, `api.js` |
+| 화면에서 연타 | 처리 중에는 버튼 비활성화, 새 작업 무시 | `ui.js` `run()` |
+| 여러 테이블 변경 중 실패 | `BEGIN IMMEDIATE … COMMIT`, 예외 시 `ROLLBACK`. 테스트에서 고장 주입(failpoint)으로 확인 | `db.js` `transaction()` |
+| 같은 이메일 동시 가입 | `users.email UNIQUE` 제약 → 409 | `users.js` |
+
+## 5. 데이터 모델 (ERD)
+
+```mermaid
+erDiagram
+    users ||--o{ listings : "판매"
+    users ||--o{ purchase_requests : "요청"
+    listings ||--o{ purchase_requests : "받음"
+    listings ||--o{ listing_events : "이력"
+    users ||--o{ listing_events : "행위자"
+    users {
+        int id PK
+        text email UK
+        text name
+        blob password_salt
+        blob password_hash "scrypt 32B"
+        text role "USER | ADMIN"
+        text created_at
+    }
+    listings {
+        int id PK
+        int seller_id FK
+        text title
+        text author
+        text course
+        text condition "A | B | C"
+        int price "0~1,000,000"
+        text description
+        text status "ON_SALE | RESERVED | SOLD | WITHDRAWN"
+        int hidden "0 | 1"
+        text hidden_reason
+        text created_at
+        text updated_at
+    }
+    purchase_requests {
+        int id PK
+        int listing_id FK
+        int buyer_id FK
+        text message
+        text status "PENDING | ACCEPTED | REJECTED | CANCELED | COMPLETED"
+        text created_at
+        text updated_at
+    }
+    listing_events {
+        int id PK
+        int listing_id FK
+        int actor_id FK
+        text action
+        text detail
+        text created_at
+    }
+    idempotency_keys {
+        int user_id PK
+        text key PK
+        text scope
+        int status_code
+        text body
+        text created_at
+    }
+```
+
+## 6. API 목록
+
+오류 응답은 모두 `{ "code": "...", "message": "..." }` 형식입니다 (과제 2와 동일).
+
+| 메서드 | 경로 | 인증 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/health` | - | 상태 확인 |
+| POST | `/api/auth/signup` | - | 회원가입 `{email, name, password}` → 201 + 토큰 |
+| POST | `/api/auth/login` | - | 로그인 → 토큰 |
+| GET | `/api/me` | 필요 | 내 정보 |
+| GET | `/api/me/listings` | 필요 | 내 판매글 |
+| GET | `/api/me/requests` | 필요 | 내 구매 요청 |
+| GET | `/api/listings?q=&status=` | 선택 | 목록 (관리자는 `includeHidden=1`) |
+| GET | `/api/listings/:id` | 선택 | 상세 (로그인 시 `myRequest` 포함) |
+| GET | `/api/listings/:id/events` | 선택 | 진행 기록 |
+| GET | `/api/listings/:id/requests` | 필요 | 판매자·관리자: 전체 / 그 외: 내 요청만 |
+| POST | `/api/listings` | 필요 | 판매 등록 (`Idempotency-Key` 지원) |
+| PUT | `/api/listings/:id` | 필요 | 정보 수정 |
+| DELETE | `/api/listings/:id` | 필요 | 삭제 |
+| POST | `/api/listings/:id/withdraw` | 필요 | 판매 중지 |
+| POST | `/api/listings/:id/release` | 필요 | 예약 해제 |
+| POST | `/api/listings/:id/complete` | 필요 | 거래 완료 |
+| POST | `/api/listings/:id/requests` | 필요 | 구매 요청 `{message}` (`Idempotency-Key` 지원) |
+| POST | `/api/requests/:id/accept` | 필요 | 수락 |
+| POST | `/api/requests/:id/reject` | 필요 | 거절 |
+| POST | `/api/requests/:id/cancel` | 필요 | 취소 |
+| PATCH | `/api/admin/listings/:id/visibility` | 관리자 | `{hidden, reason}` |
+
+상태 코드: 400 입력 오류, 401 인증 필요·만료, 403 권한 없음, 404 없음(숨김 포함), 409 상태·중복 충돌, 422 Idempotency 키 재사용 오류, 500 처리 중 오류(변경 없음).
+
+## 7. 구현하지 않은 것 / 한계
+
+- 채팅·결제·사진 업로드는 범위 밖입니다(직거래 전제). 판매자에게 남기는 메시지(300자)로 대신합니다.
+- 거래 완료는 판매자 단독 기록이며, 구매자 확인·후기 기능은 없습니다.
+- JWT는 탭의 sessionStorage에 저장합니다. 토큰 폐기(서버 측 로그아웃) 목록은 없어 만료 시간(기본 2시간)까지 유효합니다.
+- 로그인 시도 횟수 제한이 없습니다.
+- Node 단일 프로세스와 SQLite 파일 하나를 전제로 합니다. 여러 서버로 확장하면 DB 교체가 필요합니다.
