@@ -109,6 +109,16 @@ npm test
 | 중복 요청 | 같은 요청 5번 동시 전송 → 1건만 생성, 수락 2번 → 1번만 처리, 같은 Idempotency-Key 등록 → 1건 |
 | 처리 도중 오류 | 수락·완료 중간에 고장 주입 → 요청·교재·이력 모두 이전 상태 유지 |
 
+### 화면 흐름 테스트 (선택)
+
+실제 브라우저(Chrome)로 핵심 흐름을 따라가며 `e2e/screenshots/`에 캡처를 남깁니다. 서버를 띄우고 `npm run seed` 직후에 실행하세요.
+
+```bash
+cd e2e && npm install
+SEED_PASSWORD=<시드 비밀번호> BASE_URL=http://127.0.0.1:8000 npm run flow
+# Chrome 위치가 다르면 CHROME_PATH=/path/to/chrome 추가
+```
+
 ## 배포 (JCloud)
 
 [docs/deploy-jcloud.md](docs/deploy-jcloud.md) 참고. 요약: Node 24 설치 → clone → `npm run install:all && npm run build` → `.env` 작성(`HOST=0.0.0.0`) → `npm run seed` → systemd로 실행 → 외부 브라우저에서 확인.
