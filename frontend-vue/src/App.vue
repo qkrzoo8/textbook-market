@@ -9,6 +9,7 @@ import ListingForm from "./components/ListingForm.vue";
 import MyListings from "./components/MyListings.vue";
 import MyRequests from "./components/MyRequests.vue";
 import AdminPanel from "./components/AdminPanel.vue";
+import SellerReviews from "./components/SellerReviews.vue";
 
 const user = ref(getSession().user);
 onSessionChange((s) => (user.value = s.user));
@@ -23,6 +24,7 @@ const view = computed(() => {
   if (a === "my" && b === "listings") return { name: "myListings" };
   if (a === "my" && b === "requests") return { name: "myRequests" };
   if (a === "admin") return { name: "admin" };
+  if (a === "users" && b) return { name: "seller", id: Number(b) };
   return { name: "list" };
 });
 const needsLogin = computed(() => ["form", "myListings", "myRequests", "admin"].includes(view.value.name));
@@ -67,6 +69,7 @@ function logout() {
       <ListingList v-if="view.name === 'list'" />
       <ListingDetail v-else-if="view.name === 'detail'" :id="view.id" :key="view.id" />
       <ListingForm v-else-if="view.name === 'form'" :id="view.id" :key="view.id || 'new'" />
+      <SellerReviews v-else-if="view.name === 'seller'" :id="view.id" :key="view.id" />
       <MyListings v-else-if="view.name === 'myListings'" />
       <MyRequests v-else-if="view.name === 'myRequests'" />
       <AdminPanel v-else-if="view.name === 'admin' && user?.role === 'ADMIN'" />

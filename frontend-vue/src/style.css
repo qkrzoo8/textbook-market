@@ -231,3 +231,4 @@ button.link-plain { background: none; color: #8a1f2b; padding: 0; font-size: 13p
 .stars-input label.on { color: #f0a020; }
 .stars-input input { position: absolute; opacity: 0; }
 .stars { color: #f0a020; letter-spacing: 1px; }
+.big-stars { font-size: 22px; }
