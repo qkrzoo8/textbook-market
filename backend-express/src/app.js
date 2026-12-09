@@ -8,6 +8,7 @@ import { createIdempotency } from "./idempotency.js";
 import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
 import { createReviews } from "./reviews.js";
 import { createCourses } from "./courses.js";
+import { createNotifications } from "./notifications.js";
 import { parseBody, idParam } from "./validate.js";
 
 const LISTING_SPEC = {
@@ -30,6 +31,7 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   const reports = createReports(db);
   const reviews = createReviews(db);
   const courses = createCourses(db);
+  const notifications = createNotifications(db);
 
   const app = express();
   app.disable("x-powered-by");
@@ -62,6 +64,18 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   api.get("/me", (req, res) => res.json(auth.currentUser(req)));
   api.get("/me/listings", (req, res) => res.json(market.myListings(auth.currentUser(req))));
   api.get("/me/requests", (req, res) => res.json(market.myRequests(auth.currentUser(req))));
+
+  // ---------- 알림 ----------
+  api.get("/me/notifications", (req, res) =>
+    res.json(notifications.list(auth.currentUser(req), { unreadOnly: req.query.unread === "1" })),
+  );
+  api.get("/me/notifications/unread-count", (req, res) =>
+    res.json({ count: notifications.unreadCount(auth.currentUser(req)) }),
+  );
+  api.post("/me/notifications/read-all", (req, res) => res.json(notifications.markAllRead(auth.currentUser(req))));
+  api.post("/me/notifications/:id/read", (req, res) =>
+    res.json(notifications.markRead(idParam(req.params.id), auth.currentUser(req))),
+  );
 
   // ---------- 판매글 ----------
   api.get("/listings", (req, res) => {
