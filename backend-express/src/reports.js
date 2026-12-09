@@ -5,11 +5,13 @@
 import { ApiError } from "./errors.js";
 import { transaction, now } from "./db.js";
 import { failpoint } from "./failpoints.js";
+import { createNotifications } from "./notifications.js";
 
 export const REPORT_REASONS = ["FAKE", "INAPPROPRIATE", "SPAM", "OTHER"];
 export const REPORT_STATUS = ["OPEN", "RESOLVED", "DISMISSED"];
 
 export function createReports(db) {
+  const notes = createNotifications(db);
   const byId = db.prepare(
     `SELECT r.*, u.name AS reporter_name, l.title AS listing_title, l.hidden AS listing_hidden, l.seller_id
        FROM reports r JOIN users u ON u.id = r.reporter_id JOIN listings l ON l.id = r.listing_id WHERE r.id = ?`,
@@ -86,6 +88,7 @@ export function createReports(db) {
             r.listing_id,
           );
           event.run(r.listing_id, admin.id, "HIDE", `신고 처리로 숨김${note ? ` (${note})` : ""}`, t);
+          notes.push(r.seller_id, "HIDDEN", r.listing_id, `「${r.listing_title}」이(가) 신고 처리로 숨김 처리되었습니다.`);
         }
         return shape(byId.get(id));
       });
