@@ -51,5 +51,53 @@ export function createReports(db) {
         throw e;
       }
     },
+
+    list({ status = "" } = {}) {
+      const rows = db
+        .prepare(
+          `SELECT r.*, u.name AS reporter_name, l.title AS listing_title, l.hidden AS listing_hidden, l.seller_id
+             FROM reports r JOIN users u ON u.id = r.reporter_id JOIN listings l ON l.id = r.listing_id
+            ${status ? "WHERE r.status = ?" : ""}
+            ORDER BY CASE r.status WHEN 'OPEN' THEN 0 ELSE 1 END, r.id DESC LIMIT 200`,
+        )
+        .all(...(status ? [status] : []));
+      return rows.map(shape);
+    },
+
+    // 처리: 신고 RESOLVED + 글 숨김 + 같은 글의 다른 OPEN 신고도 RESOLVED + 이력 (하나의 트랜잭션)
+    resolve(id, { note }, admin) {
+      const r = byId.get(id);
+      if (!r) throw new ApiError(404, "NOT_FOUND", "신고를 찾을 수 없습니다.");
+      if (r.status !== "OPEN") throw new ApiError(409, "INVALID_STATE", "이미 처리된 신고입니다.");
+      return transaction(db, () => {
+        const t = now();
+        const changed = db
+          .prepare(
+            "UPDATE reports SET status='RESOLVED', handled_by=?, handled_at=?, resolution_note=? WHERE listing_id=? AND status='OPEN'",
+          )
+          .run(admin.id, t, note, r.listing_id);
+        if (Number(changed.changes) < 1) throw new ApiError(409, "INVALID_STATE", "이미 처리된 신고입니다.");
+        if (!r.listing_hidden) {
+          db.prepare("UPDATE listings SET hidden=1, hidden_reason=?, updated_at=? WHERE id=?").run(
+            `신고 처리: ${note || r.reason}`,
+            t,
+            r.listing_id,
+          );
+          event.run(r.listing_id, admin.id, "HIDE", `신고 처리로 숨김${note ? ` (${note})` : ""}`, t);
+        }
+        return shape(byId.get(id));
+      });
+    },
+
+    dismiss(id, { note }, admin) {
+      const r = byId.get(id);
+      if (!r) throw new ApiError(404, "NOT_FOUND", "신고를 찾을 수 없습니다.");
+      if (r.status !== "OPEN") throw new ApiError(409, "INVALID_STATE", "이미 처리된 신고입니다.");
+      const changed = db
+        .prepare("UPDATE reports SET status='DISMISSED', handled_by=?, handled_at=?, resolution_note=? WHERE id=? AND status='OPEN'")
+        .run(admin.id, now(), note, id);
+      if (Number(changed.changes) !== 1) throw new ApiError(409, "INVALID_STATE", "이미 처리된 신고입니다.");
+      return shape(byId.get(id));
+    },
   };
 }
