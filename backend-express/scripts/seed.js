@@ -4,6 +4,7 @@ import "dotenv/config";
 import { openDb } from "../src/db.js";
 import { createUserRepo } from "../src/users.js";
 import { createMarket } from "../src/market.js";
+import { createReports } from "../src/reports.js";
 
 const password = process.env.SEED_PASSWORD;
 if (!password || password.length < 8 || password.startsWith("REPLACE")) {
@@ -40,5 +41,8 @@ market.acceptRequest(r.id, seller);
 const r2 = market.createRequest(net.id, { message: "" }, buyer2);
 market.acceptRequest(r2.id, seller);
 market.complete(net.id, seller);
+// 자료구조 교재에 신고 1건 (관리자 신고함 시연용)
+const first = db.prepare("SELECT id FROM listings ORDER BY id LIMIT 1").get();
+createReports(db).create(first.id, { reason: "OTHER", detail: "가격이 너무 낮아 확인 부탁드려요" }, buyer2);
 // 관리자 계정 생성 확인용 출력
 console.log("시드 완료:", [admin, seller, buyer, buyer2].map((u) => `${u.email}(${u.role})`).join(", "));
