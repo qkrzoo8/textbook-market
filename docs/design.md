@@ -12,7 +12,13 @@
 
 판매자/구매자는 별도 역할이 아니라 **데이터 소유권**으로 구분합니다. 교재의 `seller_id`가 본인이면 판매자, 요청의 `buyer_id`가 본인이면 구매자입니다.
 
-## 2. 상태 전이
+## 2. 교재 분류
+
+교재는 **단과대학**(colleges 테이블)과 **구분**(`GENERAL` 교양 / `MAJOR` 전공 / `ELECTIVE` 일반선택)을 필수로 가지며, 전공이면 학과를 적을 수 있습니다. 목록 화면은 단과대학 선택 → 구분 탭 순서로 좁혀 갑니다 (`#/c/ENG/MAJOR`). 단과대학 카드에는 판매중·숨김 아닌 교재 수를 구분별로 집계해 보여줍니다 (`GET /api/colleges`).
+
+단과대학 목록은 `backend-express/src/db.js`의 `DEFAULT_COLLEGES`에서 바꿀 수 있고, 서버 시작 시 없는 항목만 추가됩니다. 기존 DB 파일에는 새 컬럼을 `ALTER TABLE`로 추가하는 간단한 마이그레이션이 있습니다.
+
+## 2-1. 상태 전이
 
 ### 판매글 (listings.status)
 
@@ -106,6 +112,7 @@ stateDiagram-v2
 ```mermaid
 erDiagram
     users ||--o{ listings : "판매"
+    colleges ||--o{ listings : "분류"
     users ||--o{ purchase_requests : "요청"
     listings ||--o{ purchase_requests : "받음"
     listings ||--o{ listing_events : "이력"
@@ -122,9 +129,18 @@ erDiagram
         text role "USER | ADMIN"
         text created_at
     }
+    colleges {
+        int id PK
+        text code UK "ENG, SOC ..."
+        text name
+        int sort_order
+    }
     listings {
         int id PK
         int seller_id FK
+        int college_id FK
+        text category "GENERAL | MAJOR | ELECTIVE"
+        text department
         text title
         text author
         text course
@@ -198,7 +214,8 @@ erDiagram
 | GET | `/api/me` | 필요 | 내 정보 |
 | GET | `/api/me/listings` | 필요 | 내 판매글 |
 | GET | `/api/me/requests` | 필요 | 내 구매 요청 |
-| GET | `/api/listings?q=&status=` | 선택 | 목록 (관리자는 `includeHidden=1`) |
+| GET | `/api/colleges` | - | 단과대학 목록과 판매중 교재 수(구분별) |
+| GET | `/api/listings?q=&status=&college=&category=` | 선택 | 목록 (관리자는 `includeHidden=1`) |
 | GET | `/api/listings/:id` | 선택 | 상세 (로그인 시 `myRequest` 포함) |
 | GET | `/api/listings/:id/events` | 선택 | 진행 기록 |
 | GET | `/api/listings/:id/requests` | 필요 | 판매자·관리자: 전체 / 그 외: 내 요청만 |
