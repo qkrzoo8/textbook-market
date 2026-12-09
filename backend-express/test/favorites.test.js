@@ -56,3 +56,16 @@ test("가격 인하 알림: 가격을 내리면 찜한 사람에게만, 올리�
   assert.match(n[0].message, /15,000원/);
   assert.equal((await t.call("GET", "/me/notifications", { token: buyer2.token })).body.length, 0);
 });
+
+test("찜: 관리자가 숨긴 교재는 새로 찜할 수 없고 내 찜 목록에서도 빠진다", async () => {
+  const admin = await t.makeAdmin("admin@test.kr");
+  assert.equal((await fav(buyer)).status, 200);
+  const hide = await t.call("PATCH", `/admin/listings/${listing.id}/visibility`, { token: admin.token, body: { hidden: true } });
+  assert.equal(hide.status, 200);
+  assert.equal((await fav(buyer2)).status, 404);
+  const mine = await t.call("GET", "/me/favorites", { token: buyer.token });
+  assert.equal(mine.body.length, 0);
+  // 숨김을 풀면 기존 찜은 그대로 다시 보인다
+  await t.call("PATCH", `/admin/listings/${listing.id}/visibility`, { token: admin.token, body: { hidden: false } });
+  assert.equal((await t.call("GET", "/me/favorites", { token: buyer.token })).body.length, 1);
+});
