@@ -74,6 +74,26 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
   PRIMARY KEY (user_id, key)
 );
 
+-- 판매글 신고: 접수(OPEN) → 처리(RESOLVED, 글 숨김) / 기각(DISMISSED)
+CREATE TABLE IF NOT EXISTS reports (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  listing_id      INTEGER NOT NULL REFERENCES listings(id),
+  reporter_id     INTEGER NOT NULL REFERENCES users(id),
+  reason          TEXT    NOT NULL CHECK (reason IN ('FAKE','INAPPROPRIATE','SPAM','OTHER')),
+  detail          TEXT    NOT NULL DEFAULT '',
+  status          TEXT    NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','RESOLVED','DISMISSED')),
+  handled_by      INTEGER REFERENCES users(id),
+  resolution_note TEXT    NOT NULL DEFAULT '',
+  created_at      TEXT    NOT NULL,
+  handled_at      TEXT
+);
+
+-- 같은 사용자가 같은 글을 처리 대기 중에 또 신고할 수 없다
+CREATE UNIQUE INDEX IF NOT EXISTS uq_open_report
+  ON reports(listing_id, reporter_id)
+  WHERE status = 'OPEN';
+
+CREATE INDEX IF NOT EXISTS ix_reports_status ON reports(status);
 CREATE INDEX IF NOT EXISTS ix_requests_listing ON purchase_requests(listing_id);
 CREATE INDEX IF NOT EXISTS ix_requests_buyer   ON purchase_requests(buyer_id);
 CREATE INDEX IF NOT EXISTS ix_listings_seller  ON listings(seller_id);
