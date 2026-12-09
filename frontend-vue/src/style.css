@@ -259,3 +259,10 @@ button.link-plain { background: none; color: #8a1f2b; padding: 0; font-size: 13p
 .notes li.unread .note::before { content: "●"; color: #2455ad; font-size: 10px; }
 .heart { margin-left: auto; background: white; color: #b83b47; border: 1px solid #f0c9cd; padding: 5px 12px; border-radius: 99px; font-size: 13px; }
 .heart.on { background: #fde7e9; }
+.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 10px; }
+.filters label { margin: 0; font-size: 13px; }
+.filters select, .filters input { margin-top: 4px; padding: 7px 9px; }
+.filters .range { display: flex; align-items: center; gap: 6px; }
+.filters .range input { width: 110px; }
+.filters .total { margin-left: auto; font-size: 14px; }
+.pager { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 24px 0; }

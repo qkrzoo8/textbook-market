@@ -10,6 +10,13 @@ const items = ref([]);
 const colleges = ref([]);
 const q = ref(ui.route.query.get("q") || "");
 const status = ref("");
+const sort = ref("latest");
+const minPrice = ref("");
+const maxPrice = ref("");
+const page = ref(1);
+const total = ref(0);
+const SIZE = 12;
+const pages = computed(() => Math.max(1, Math.ceil(total.value / SIZE)));
 const course = ref(ui.route.query.get("course") || "");
 const courseChips = ref([]);
 const loaded = ref(false);
@@ -25,7 +32,13 @@ const load = () =>
       college: props.college,
       category: props.category,
       course: course.value,
+      sort: sort.value,
+      minPrice: minPrice.value === "" ? "" : String(minPrice.value),
+      maxPrice: maxPrice.value === "" ? "" : String(maxPrice.value),
+      page: String(page.value),
+      size: String(SIZE),
     });
+    total.value = items.value.total ?? items.value.length;
     loaded.value = true;
   });
 onMounted(async () => {
@@ -41,7 +54,17 @@ onMounted(async () => {
 });
 const pickCourse = (name) => {
   course.value = course.value === name ? "" : name;
+  search();
+};
+// 조건을 바꾸면 1페이지부터
+const search = () => {
+  page.value = 1;
   load();
+};
+const goPage = (n) => {
+  page.value = n;
+  load();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 };
 const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
 </script>
@@ -75,15 +98,34 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
         {{ c.name }} <small>{{ c.onSale }}</small>
       </button>
     </div>
-    <form class="search" role="search" @submit.prevent="load">
+    <form class="search" role="search" @submit.prevent="search">
       <input v-model="q" placeholder="교재명, 과목명, 저자로 검색" maxlength="50" aria-label="검색어" />
-      <select v-model="status" @change="load" aria-label="판매 상태">
+      <select v-model="status" @change="search" aria-label="판매 상태">
         <option value="">전체 상태</option>
         <option value="ON_SALE">판매중</option>
         <option value="RESERVED">예약중</option>
         <option value="SOLD">거래완료</option>
       </select>
       <button>검색</button>
+    </form>
+    <form class="filters" @submit.prevent="search">
+      <label>정렬
+        <select v-model="sort" @change="search">
+          <option value="latest">최신순</option>
+          <option value="price_asc">낮은 가격순</option>
+          <option value="price_desc">높은 가격순</option>
+          <option value="popular">찜 많은순</option>
+        </select>
+      </label>
+      <label>가격
+        <span class="range">
+          <input type="number" v-model="minPrice" min="0" step="1000" placeholder="최소" aria-label="최소 가격" />
+          ~
+          <input type="number" v-model="maxPrice" min="0" step="1000" placeholder="최대" aria-label="최대 가격" />
+        </span>
+      </label>
+      <button class="secondary">적용</button>
+      <span class="muted total">총 {{ total }}권</span>
     </form>
   </section>
 
@@ -108,4 +150,9 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
       </p>
     </a>
   </div>
+  <nav v-if="pages > 1" class="pager" aria-label="페이지">
+    <button class="secondary small" :disabled="page <= 1 || ui.busy" @click="goPage(page - 1)">이전</button>
+    <span>{{ page }} / {{ pages }}</span>
+    <button class="secondary small" :disabled="page >= pages || ui.busy" @click="goPage(page + 1)">다음</button>
+  </nav>
 </template>
