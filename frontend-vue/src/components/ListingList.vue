@@ -33,7 +33,9 @@ onMounted(async () => {
     colleges.value = await api.colleges().catch(() => []);
     // 판매중 교재가 있는 과목만 바로가기 칩으로
     const list = await api.courses({ college: props.college, category: props.category }).catch(() => []);
-    courseChips.value = list.filter((c) => c.onSale > 0);
+    // 같은 이름의 과목이 여러 학과에 있으면 한 번만 보여준다
+    const seen = new Set();
+    courseChips.value = list.filter((c) => c.onSale > 0 && !seen.has(c.name) && seen.add(c.name));
   }
   load();
 });
