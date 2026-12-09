@@ -84,3 +84,15 @@ test("헬스 체크: 로그인 없이 DB 상태와 가동 시간을 돌려준다
   assert.equal(r.body.status, "ok");
   assert.equal(typeof r.body.uptimeSec, "number");
 });
+
+test("권한: 판매자가 아니면 예약 해제·판매 중지·삭제 모두 403이고 상태는 그대로", async () => {
+  const l = await t.createListing(seller.token, { title: "권한 테스트" });
+  const req = await t.requestBuy(buyer.token, l.id);
+  await t.call("POST", `/requests/${req.body.id}/accept`, { token: seller.token });
+  for (const who of [buyer, other]) {
+    assert.equal((await t.call("POST", `/listings/${l.id}/release`, { token: who.token })).status, 403);
+    assert.equal((await t.call("POST", `/listings/${l.id}/withdraw`, { token: who.token })).status, 403);
+    assert.equal((await t.call("DELETE", `/listings/${l.id}`, { token: who.token })).status, 403);
+  }
+  assert.equal((await t.call("GET", `/listings/${l.id}`)).body.status, "RESERVED");
+});
