@@ -11,11 +11,7 @@ case "$DB_FILE" in /*) DB="$DB_FILE" ;; *) DB="backend-express/$DB_FILE" ;; esac
 [ -f "$DB" ] || { echo "DB 파일이 없습니다: $DB"; exit 1; }
 mkdir -p backups
 OUT="backups/market-$(date +%Y%m%d-%H%M%S).sqlite"
-node --disable-warning=ExperimentalWarning -e '
-const { DatabaseSync } = require("node:sqlite");
-const db = new DatabaseSync(process.argv[1], { readOnly: true });
-db.exec("VACUUM INTO '" + process.argv[2].replace(/'/g, "''") + "'");
-' "$DB" "$OUT"
+node --disable-warning=ExperimentalWarning deploy/backup.mjs "$DB" "$OUT"
 echo "백업 완료: $OUT"
 # 최근 14개만 남긴다
 ls -1t backups/market-*.sqlite | tail -n +15 | xargs -r rm --
