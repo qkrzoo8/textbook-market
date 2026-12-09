@@ -1,5 +1,7 @@
 # 책다리 · 중고 교재 거래 서비스
 
+[![test](https://github.com/qkrzoo8/textbook-market/actions/workflows/test.yml/badge.svg)](https://github.com/qkrzoo8/textbook-market/actions/workflows/test.yml)
+
 학생이 다 쓴 교재를 판매 등록하면, 다른 학생이 구매를 요청하고, 판매자가 한 명을 수락해 예약한 뒤 직거래 후 거래 완료를 기록하는 웹서비스입니다. (웹서비스설계 Term Project, 개인)
 
 **핵심 흐름**: 판매 등록 → 구매 요청 → 판매자 수락(예약) → 거래 완료  
