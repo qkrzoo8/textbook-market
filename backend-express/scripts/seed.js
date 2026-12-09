@@ -5,6 +5,7 @@ import { openDb } from "../src/db.js";
 import { createUserRepo } from "../src/users.js";
 import { createMarket } from "../src/market.js";
 import { createReports } from "../src/reports.js";
+import { createReviews } from "../src/reviews.js";
 
 const password = process.env.SEED_PASSWORD;
 if (!password || password.length < 8 || password.startsWith("REPLACE")) {
@@ -41,6 +42,7 @@ market.acceptRequest(r.id, seller);
 const r2 = market.createRequest(net.id, { message: "" }, buyer2);
 market.acceptRequest(r2.id, seller);
 market.complete(net.id, seller);
+createReviews(db).create(r2.id, { rating: 5, comment: "약속 시간 잘 지켜주셨어요" }, buyer2);
 // 자료구조 교재에 신고 1건 (관리자 신고함 시연용)
 const first = db.prepare("SELECT id FROM listings ORDER BY id LIMIT 1").get();
 createReports(db).create(first.id, { reason: "OTHER", detail: "가격이 너무 낮아 확인 부탁드려요" }, buyer2);
