@@ -7,9 +7,9 @@ import { createUserRepo } from "../src/users.js";
 export const SECRET = "a".repeat(64);
 export const PASSWORD = "Test!Pass2026";
 
-export async function startServer() {
+export async function startServer({ clock } = {}) {
   const db = openDb(":memory:");
-  const app = createApp({ db, jwtSecret: SECRET, tokenTtl: 600 });
+  const app = createApp({ db, jwtSecret: SECRET, tokenTtl: 600, clock });
   const server = await new Promise((ok) => {
     const s = app.listen(0, "127.0.0.1", () => ok(s));
   });
