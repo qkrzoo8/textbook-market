@@ -142,6 +142,20 @@ export const DEFAULT_COLLEGES = [
   ["ETC", "공통·기타"],
 ];
 
+// 이미 만들어진 DB 파일에도 새 컬럼을 추가하는 간단한 마이그레이션
+const MIGRATIONS = [
+  ["listings", "college_id", "INTEGER REFERENCES colleges(id)"],
+  ["listings", "category", "TEXT CHECK (category IN ('GENERAL','MAJOR','ELECTIVE'))"],
+  ["listings", "department", "TEXT NOT NULL DEFAULT ''"],
+];
+function migrate(db) {
+  for (const [table, column, type] of MIGRATIONS) {
+    const exists = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+    if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS ix_listings_college ON listings(college_id, category)");
+}
+
 function seedColleges(db) {
   const insert = db.prepare("INSERT OR IGNORE INTO colleges(code, name, sort_order) VALUES (?,?,?)");
   DEFAULT_COLLEGES.forEach(([code, name], i) => insert.run(code, name, i + 1));
@@ -154,6 +168,7 @@ export function openDb(file = process.env.DB_FILE || "data/market.sqlite") {
   if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);
+  migrate(db);
   seedColleges(db);
   return db;
 }
