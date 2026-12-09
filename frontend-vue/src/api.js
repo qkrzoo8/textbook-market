@@ -58,6 +58,7 @@ const qs = (o) => {
 };
 
 export const api = {
+  colleges: () => request("/colleges"),
   listings: (filter = {}) => request(`/listings${qs(filter)}`),
   listing: (id) => request(`/listings/${id}`),
   events: (id) => request(`/listings/${id}/events`),
@@ -93,6 +94,7 @@ export const REQUEST_LABEL = {
   CANCELED: "취소됨",
   COMPLETED: "거래완료",
 };
+export const CATEGORY_LABEL = { GENERAL: "교양", MAJOR: "전공", ELECTIVE: "일반선택" };
 export const CONDITION_LABEL = { A: "상 · 거의 새것", B: "중 · 필기 조금", C: "하 · 필기·손상 많음" };
 export const ACTION_LABEL = {
   CREATE: "판매 등록",
