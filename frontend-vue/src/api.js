@@ -41,6 +41,9 @@ export async function request(path, { method = "GET", body, headers = {} } = {})
     error.code = data?.code;
     throw error;
   }
+  // 목록 API는 전체 개수를 헤더로 준다 → 배열에 total 속성으로 붙여 둔다
+  const total = response.headers.get("X-Total-Count");
+  if (Array.isArray(data) && total !== null) data.total = Number(total);
   return data;
 }
 

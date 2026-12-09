@@ -6,7 +6,7 @@ import StatusBadge from "./StatusBadge.vue";
 import AdminReports from "./AdminReports.vue";
 const tab = ref("reports");
 const items = ref([]);
-const load = async () => (items.value = await api.listings({ includeHidden: "1" }));
+const load = async () => (items.value = await api.listings({ includeHidden: "1", size: 50 }));
 onMounted(() => run(load));
 function toggle(l) {
   const reason = l.hidden ? "" : prompt("숨김 사유를 입력하세요", "운영 정책 위반");
