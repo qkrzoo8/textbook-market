@@ -75,6 +75,10 @@ export const api = {
   cancel: (rid) => request(`/requests/${rid}/cancel`, { method: "POST" }),
   myListings: () => request("/me/listings"),
   myRequests: () => request("/me/requests"),
+  report: (id, reason, detail) => request(`/listings/${id}/reports`, { method: "POST", body: { reason, detail } }),
+  adminReports: (status) => request(`/admin/reports${qs({ status })}`),
+  resolveReport: (rid, note) => request(`/admin/reports/${rid}/resolve`, { method: "POST", body: { note } }),
+  dismissReport: (rid, note) => request(`/admin/reports/${rid}/dismiss`, { method: "POST", body: { note } }),
   setHidden: (id, hidden, reason) =>
     request(`/admin/listings/${id}/visibility`, { method: "PATCH", body: { hidden, reason } }),
 };
@@ -101,5 +105,7 @@ export const ACTION_LABEL = {
   HIDE: "관리자 숨김",
   UNHIDE: "숨김 해제",
 };
+export const REPORT_REASON_LABEL = { FAKE: "허위 매물", INAPPROPRIATE: "부적절한 내용", SPAM: "광고·도배", OTHER: "기타" };
+export const REPORT_STATUS_LABEL = { OPEN: "처리 대기", RESOLVED: "처리됨(숨김)", DISMISSED: "기각" };
 export const won = (n) => `${Number(n).toLocaleString("ko-KR")}원`;
 export const when = (iso) => new Date(iso).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
