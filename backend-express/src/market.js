@@ -1,7 +1,7 @@
 // 중고 교재 거래의 업무 규칙과 상태 전이.
 // 모든 상태 변경은 "인증 → 존재/공개 여부 → 권한 → 상태·조건 → 저장" 순서로 검사한다.
 import { ApiError } from "./errors.js";
-import { transaction, now } from "./db.js";
+import { transaction, now, likePattern } from "./db.js";
 import { failpoint } from "./failpoints.js";
 import { createNotifications } from "./notifications.js";
 
@@ -164,8 +164,8 @@ export function createMarket(db) {
         args.push(maxPrice);
       }
       if (keyword) {
-        where.push("(l.title LIKE ? OR l.course LIKE ? OR l.author LIKE ?)");
-        const like = `%${keyword.replace(/[%_]/g, "")}%`;
+        where.push("(l.title LIKE ? ESCAPE '\\' OR l.course LIKE ? ESCAPE '\\' OR l.author LIKE ? ESCAPE '\\')");
+        const like = likePattern(keyword);
         args.push(like, like, like);
       }
       const whereSql = where.length ? "WHERE " + where.join(" AND ") : "";

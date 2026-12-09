@@ -1,13 +1,13 @@
 // 관리자 기능: 회원 목록, 계정 정지/해제, 운영 통계
 import { ApiError } from "./errors.js";
-import { transaction, now } from "./db.js";
+import { transaction, now, likePattern } from "./db.js";
 import { createNotifications } from "./notifications.js";
 
 export function createAdmin(db) {
   const notes = createNotifications(db);
   return {
     users({ q = "" } = {}) {
-      const like = `%${q.replace(/[%_]/g, "")}%`;
+      const like = likePattern(q);
       return db
         .prepare(
           `SELECT u.id, u.email, u.name, u.role, u.suspended, u.created_at,
@@ -16,7 +16,7 @@ export function createAdmin(db) {
                   (SELECT COUNT(*) FROM purchase_requests r WHERE r.buyer_id = u.id) AS request_count,
                   (SELECT COUNT(*) FROM reports p JOIN listings l ON l.id = p.listing_id
                     WHERE l.seller_id = u.id AND p.status = 'RESOLVED') AS resolved_reports
-             FROM users u WHERE u.email LIKE ? OR u.name LIKE ? ORDER BY u.id LIMIT 200`,
+             FROM users u WHERE u.email LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\' ORDER BY u.id LIMIT 200`,
         )
         .all(like, like)
         .map((u) => ({

@@ -48,3 +48,11 @@ test("잘못된 조회 값은 400", async () => {
   for (const qs of ["minPrice=-1", "maxPrice=abc", "minPrice=20000&maxPrice=1000", "sort=random", "page=0", "size=51"])
     assert.equal((await t.call("GET", `/listings?${qs}`)).status, 400, qs);
 });
+
+test("검색어의 %·_ 는 글자 그대로 찾는다", async () => {
+  await t.createListing(seller.token, { title: "C_프로그래밍 100% 정복", course: "C프로그래밍" });
+  await t.createListing(seller.token, { title: "CX프로그래밍", course: "C프로그래밍" });
+  assert.deepEqual(await titles(`q=${encodeURIComponent("C_프로")}`), ["C_프로그래밍 100% 정복"]);
+  assert.deepEqual(await titles(`q=${encodeURIComponent("100%")}`), ["C_프로그래밍 100% 정복"]);
+  assert.deepEqual(await titles(`q=${encodeURIComponent("%")}`), ["C_프로그래밍 100% 정복"]);
+});

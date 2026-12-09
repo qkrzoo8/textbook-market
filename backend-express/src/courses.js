@@ -1,5 +1,6 @@
 // 과목 조회: 단과대학·구분·학과·검색어로 좁힌다. 각 과목의 판매중 교재 수도 함께 준다.
 import { ApiError } from "./errors.js";
+import { likePattern } from "./db.js";
 
 export function createCourses(db) {
   return {
@@ -19,8 +20,8 @@ export function createCourses(db) {
         args.push(department);
       }
       if (q) {
-        where.push("k.name LIKE ?");
-        args.push(`%${q.replace(/[%_]/g, "")}%`);
+        where.push("k.name LIKE ? ESCAPE '\\'");
+        args.push(likePattern(q));
       }
       return db
         .prepare(

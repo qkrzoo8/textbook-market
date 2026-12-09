@@ -252,3 +252,6 @@ export function transaction(db, fn) {
 }
 
 export const now = () => new Date().toISOString();
+
+// LIKE 검색어: %, _, \ 를 글자 그대로 찾도록 이스케이프한다 (SQL 에서 ESCAPE '\' 와 함께 사용)
+export const likePattern = (q) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

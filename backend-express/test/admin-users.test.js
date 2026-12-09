@@ -75,3 +75,10 @@ test("통계: 상태별 판매글 수, 대기 신고 수, 최근 7일 거래 완
   assert.equal(s.openReports, 0);
   assert.equal(s.topColleges[0].name, "공과대학");
 });
+
+test("회원 검색: 이메일의 _ 를 와일드카드가 아닌 글자로 찾는다", async () => {
+  await t.signup("kim_lee@test.kr", "밑줄");
+  await t.signup("kimxlee@test.kr", "엑스");
+  const r = await t.call("GET", `/admin/users?q=${encodeURIComponent("kim_")}`, { token: admin.token });
+  assert.deepEqual(r.body.map((u) => u.email), ["kim_lee@test.kr"]);
+});
