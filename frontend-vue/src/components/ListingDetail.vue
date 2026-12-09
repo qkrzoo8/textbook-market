@@ -1,9 +1,10 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { api, getSession, newIdempotencyKey, won, when, CONDITION_LABEL, ACTION_LABEL } from "../api";
+import { api, getSession, newIdempotencyKey, won, when, stars, CONDITION_LABEL, ACTION_LABEL } from "../api";
 import { ui, run, go, notify } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 import ReportBox from "./ReportBox.vue";
+import ReviewForm from "./ReviewForm.vue";
 
 const props = defineProps({ id: Number });
 const listing = ref(null);
@@ -75,7 +76,13 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
         <dt>과목</dt><dd>{{ listing.course || "-" }}</dd>
         <dt>저자</dt><dd>{{ listing.author || "-" }}</dd>
         <dt>책 상태</dt><dd>{{ CONDITION_LABEL[listing.condition] }}</dd>
-        <dt>판매자</dt><dd>{{ listing.sellerName }}</dd>
+        <dt>판매자</dt>
+        <dd>
+          <a :href="`#/users/${listing.sellerId}`">{{ listing.sellerName }}</a>
+          <span v-if="listing.sellerReviewCount" class="stars" :title="`평균 ${listing.sellerRating}점`">
+            {{ stars(listing.sellerRating) }}</span>
+          <small class="muted"> 후기 {{ listing.sellerReviewCount }}개</small>
+        </dd>
         <dt>등록일</dt><dd>{{ when(listing.createdAt) }}</dd>
       </dl>
       <p class="content">{{ listing.description || "설명이 없습니다." }}</p>
@@ -174,6 +181,11 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
             </label>
             <button :disabled="ui.busy">구매 요청 보내기</button>
           </form>
+        </template>
+        <template v-else-if="listing.myRequest?.status === 'COMPLETED'">
+          <p class="banner">이 교재를 구매했습니다.</p>
+          <p v-if="listing.myRequest.review">남긴 평점: <span class="stars">{{ stars(listing.myRequest.review.rating) }}</span></p>
+          <ReviewForm v-else :request-id="listing.myRequest.id" @done="load" />
         </template>
         <p v-else-if="listing.status === 'RESERVED'" class="muted">다른 구매자와 예약중이라 새 요청을 받을 수 없습니다.</p>
         <p v-else class="muted">판매가 끝난 교재입니다.</p>
