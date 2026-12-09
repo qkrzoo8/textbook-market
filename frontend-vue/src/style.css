@@ -232,3 +232,9 @@ button.link-plain { background: none; color: #8a1f2b; padding: 0; font-size: 13p
 .stars-input input { position: absolute; opacity: 0; }
 .stars { color: #f0a020; letter-spacing: 1px; }
 .big-stars { font-size: 22px; }
+.segmented { border: 0; padding: 0; margin: 14px 0; }
+.segmented legend { font-size: 14px; font-weight: 600; margin-bottom: 7px; }
+.segmented label { display: inline-block; margin: 0 4px 0 0; padding: 10px 14px; border: 1px solid #b9c5d6; border-radius: 7px; cursor: pointer; font-weight: 500; }
+.segmented label.on { background: #2455ad; border-color: #2455ad; color: white; }
+.segmented input { position: absolute; opacity: 0; }
+.segmented label:focus-within { outline: 2px solid #2455ad; outline-offset: 2px; }
