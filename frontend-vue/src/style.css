@@ -217,6 +217,8 @@ th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5e9f0; 
 th { color: #61718a; font-weight: 600; }
 tr.dim td { opacity: 0.6; }
 .admin { border-color: #f0c9cd; }
+button.link-plain { background: none; color: #8a1f2b; padding: 0; font-size: 13px; }
+.report { padding: 14px 22px; }
 @media (max-width: 760px) {
   .two { grid-template-columns: 1fr; }
   .search { flex-wrap: wrap; }

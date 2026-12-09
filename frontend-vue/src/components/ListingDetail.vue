@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from "vue";
 import { api, getSession, newIdempotencyKey, won, when, CONDITION_LABEL, ACTION_LABEL } from "../api";
 import { ui, run, go, notify } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
+import ReportBox from "./ReportBox.vue";
 
 const props = defineProps({ id: Number });
 const listing = ref(null);
@@ -177,6 +178,8 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
         <p v-else-if="listing.status === 'RESERVED'" class="muted">다른 구매자와 예약중이라 새 요청을 받을 수 없습니다.</p>
         <p v-else class="muted">판매가 끝난 교재입니다.</p>
       </section>
+
+      <ReportBox v-if="me && !isSeller && !listing.hidden" :listing-id="listing.id" />
 
       <!-- 관리자 -->
       <section v-if="isAdmin" class="card admin">
