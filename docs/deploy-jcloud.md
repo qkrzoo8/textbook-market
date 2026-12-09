@@ -103,6 +103,13 @@ cd ~/textbook-market && git pull && npm run install:all && npm run build
 sudo systemctl restart textbook-market
 ```
 
+## 8. 로그와 백업
+
+- 요청 기록: `journalctl -u textbook-market -f` (방법·경로·상태 코드·처리 시간)
+- 백업: `bash deploy/backup.sh` → `backups/market-날짜.sqlite` (서버를 멈추지 않아도 됨, 최근 14개 보관)
+- 매일 자동 백업: `crontab -e`에 `0 3 * * * bash ~/textbook-market/deploy/backup.sh`
+- 복구: 서버를 멈추고 백업 파일을 `backend-express/data/market.sqlite`로 복사한 뒤 다시 시작
+
 ## 문제 해결
 
 | 증상 | 확인할 것 |
