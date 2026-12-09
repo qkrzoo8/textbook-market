@@ -15,6 +15,14 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    TEXT    NOT NULL
 );
 
+-- 단과대학 목록 (목록 화면 첫 단계에서 고른다)
+CREATE TABLE IF NOT EXISTS colleges (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  code        TEXT    NOT NULL UNIQUE,
+  name        TEXT    NOT NULL,
+  sort_order  INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS listings (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   seller_id     INTEGER NOT NULL REFERENCES users(id),
@@ -113,6 +121,32 @@ CREATE INDEX IF NOT EXISTS ix_listings_seller  ON listings(seller_id);
 CREATE INDEX IF NOT EXISTS ix_events_listing   ON listing_events(listing_id);
 `;
 
+// 기본 단과대학. code 는 API·URL 에서 쓰는 고정 값, name 은 화면 표시용.
+export const DEFAULT_COLLEGES = [
+  ["HUM", "인문대학"],
+  ["SOC", "사회과학대학"],
+  ["BIZ", "상과대학"],
+  ["SCI", "자연과학대학"],
+  ["ENG", "공과대학"],
+  ["AGR", "농업생명과학대학"],
+  ["EDU", "사범대학"],
+  ["HEC", "생활과학대학"],
+  ["ART", "예술대학"],
+  ["MED", "의과대학"],
+  ["DEN", "치과대학"],
+  ["NUR", "간호대학"],
+  ["PHA", "약학대학"],
+  ["VET", "수의과대학"],
+  ["ENV", "환경생명자원대학"],
+  ["GLB", "글로벌융합대학"],
+  ["ETC", "공통·기타"],
+];
+
+function seedColleges(db) {
+  const insert = db.prepare("INSERT OR IGNORE INTO colleges(code, name, sort_order) VALUES (?,?,?)");
+  DEFAULT_COLLEGES.forEach(([code, name], i) => insert.run(code, name, i + 1));
+}
+
 export function openDb(file = process.env.DB_FILE || "data/market.sqlite") {
   if (file !== ":memory:") mkdirSync(dirname(resolve(file)), { recursive: true });
   const db = new DatabaseSync(file === ":memory:" ? file : resolve(file));
@@ -120,6 +154,7 @@ export function openDb(file = process.env.DB_FILE || "data/market.sqlite") {
   if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL;");
   db.exec("PRAGMA busy_timeout = 3000;");
   db.exec(SCHEMA);
+  seedColleges(db);
   return db;
 }
 
