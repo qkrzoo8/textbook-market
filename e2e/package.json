@@ -2,11 +2,14 @@
   "name": "textbook-market-e2e",
   "private": true,
   "type": "module",
-  "description": "실제 브라우저로 핵심 흐름을 확인하는 화면 테스트",
+  "description": "실제 브라우저로 핵심 흐름을 확인하는 화면 테스트와 보고서 PDF 생성",
   "scripts": {
-    "flow": "node flow.mjs"
+    "flow": "node flow.mjs",
+    "report": "node report.mjs"
   },
   "dependencies": {
-    "playwright-core": "1.65.2"
+    "playwright-core": "1.65.2",
+    "marked": "18.4.1",
+    "mermaid": "12.4.1"
   }
 }
