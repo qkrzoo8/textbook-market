@@ -29,6 +29,8 @@ backend-express/
   src/auth.js         JWT 발급·검증, 관리자 확인
   src/idempotency.js  중복 등록 방지 (Idempotency-Key)
   scripts/seed.js     시연용 데이터
+  seed/courses.csv    단과대학별 과목 목록
+  src/courses.js      과목 검색·학과 목록
   test/               자동화 테스트
 frontend-vue/src/
   api.js              API 호출, 세션
@@ -72,6 +74,13 @@ npm start
 | `HOST` / `PORT` | 서버 주소. 배포 시 `HOST=0.0.0.0` | `127.0.0.1` / `8000` |
 | `SEED_PASSWORD` | `npm run seed`로 만드는 시연 계정의 공통 비밀번호 | - |
 | `STATIC_DIR` | 빌드된 화면 위치 (보통 변경 불필요) | `../../frontend-vue/dist` |
+
+## 단과대학·과목 데이터
+
+- 단과대학: `backend-express/src/db.js`의 `DEFAULT_COLLEGES` (전북대 기준 16개 + 공통·기타)
+- 과목: `backend-express/seed/courses.csv` — `college,category,department,name` 형식. `category`는 `GENERAL`(교양) / `MAJOR`(전공) / `ELECTIVE`(일반선택)
+- 서버를 시작할 때마다 CSV를 읽어 **없는 과목만** 추가합니다. 과목을 더 넣으려면 CSV에 줄을 추가하고 서버를 재시작하세요.
+- 현재 CSV는 단과대학·학과별 대표 과목 358개로, 학교의 전체 교과목 목록은 아닙니다.
 
 ## DB 초기화와 예시 데이터
 
