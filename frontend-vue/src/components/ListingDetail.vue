@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { api, getSession, newIdempotencyKey, won, when, stars, CONDITION_LABEL, ACTION_LABEL } from "../api";
+import { api, getSession, newIdempotencyKey, won, when, stars, CONDITION_LABEL, CATEGORY_LABEL, ACTION_LABEL } from "../api";
 import { ui, run, go, notify } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 import ReportBox from "./ReportBox.vue";
@@ -63,7 +63,7 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
 </script>
 
 <template>
-  <p><a href="#/">← 목록으로</a></p>
+  <p><a href="javascript:history.back()">← 뒤로</a></p>
   <div v-if="listing" class="grid">
     <section class="card">
       <div class="row">
@@ -73,6 +73,13 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
       <h1>{{ listing.title }}</h1>
       <p class="price big">{{ won(listing.price) }}</p>
       <dl class="facts">
+        <dt>단과대학</dt>
+        <dd>
+          <a v-if="listing.college" :href="`#/c/${listing.college.code}/${listing.category || ''}`">{{ listing.college.name }}</a>
+          <span v-else>-</span>
+          <span v-if="listing.category" class="chip">{{ CATEGORY_LABEL[listing.category] }}</span>
+          <small v-if="listing.department" class="muted"> {{ listing.department }}</small>
+        </dd>
         <dt>과목</dt><dd>{{ listing.course || "-" }}</dd>
         <dt>저자</dt><dd>{{ listing.author || "-" }}</dd>
         <dt>책 상태</dt><dd>{{ CONDITION_LABEL[listing.condition] }}</dd>
