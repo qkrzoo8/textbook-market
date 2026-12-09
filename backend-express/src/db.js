@@ -23,6 +23,16 @@ CREATE TABLE IF NOT EXISTS colleges (
   sort_order  INTEGER NOT NULL DEFAULT 0
 );
 
+-- 과목 목록: 단과대학 · 구분 · 학과별. 판매 등록 시 과목명 자동완성과 목록 필터에 쓴다.
+CREATE TABLE IF NOT EXISTS courses (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  college_id  INTEGER NOT NULL REFERENCES colleges(id),
+  category    TEXT    NOT NULL CHECK (category IN ('GENERAL','MAJOR','ELECTIVE')),
+  department  TEXT    NOT NULL DEFAULT '',
+  name        TEXT    NOT NULL,
+  UNIQUE (college_id, category, department, name)
+);
+
 CREATE TABLE IF NOT EXISTS listings (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   seller_id     INTEGER NOT NULL REFERENCES users(id),
