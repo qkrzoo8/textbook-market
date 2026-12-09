@@ -3,7 +3,7 @@ import express from "express";
 import { ApiError } from "./errors.js";
 import { createUserRepo } from "./users.js";
 import { createAuth } from "./auth.js";
-import { createMarket, LISTING_STATUS } from "./market.js";
+import { createMarket, LISTING_STATUS, CATEGORIES } from "./market.js";
 import { createIdempotency } from "./idempotency.js";
 import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
 import { createReviews } from "./reviews.js";
@@ -13,6 +13,9 @@ const LISTING_SPEC = {
   title: { type: "string", required: true, max: 100, label: "교재명" },
   author: { type: "string", max: 60, default: "", label: "저자" },
   course: { type: "string", max: 60, default: "", label: "과목명" },
+  college: { type: "string", required: true, max: 10, label: "단과대학" },
+  category: { type: "enum", values: CATEGORIES, required: true, label: "구분(교양/전공/일반선택)" },
+  department: { type: "string", max: 40, default: "", label: "학과" },
   condition: { type: "enum", values: ["A", "B", "C"], required: true, label: "상태 등급" },
   price: { type: "int", min: 0, max: 1000000, required: true, label: "가격" },
   description: { type: "string", max: 2000, default: "", label: "설명" },

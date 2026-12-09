@@ -12,11 +12,13 @@ const forbidden = (msg) => new ApiError(403, "FORBIDDEN", msg);
 const invalidState = (msg) => new ApiError(409, "INVALID_STATE", msg);
 
 // 판매글 조회의 공통 SELECT (판매자 이름, 대기 요청 수, 판매자 평점 포함)
-const LISTING_SELECT = `SELECT l.*, u.name AS seller_name,
+const LISTING_SELECT = `SELECT l.*, u.name AS seller_name, c.code AS college_code, c.name AS college_name,
        (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count,
        (SELECT ROUND(AVG(v.rating), 1) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_rating,
        (SELECT COUNT(*) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_review_count
-  FROM listings l JOIN users u ON u.id = l.seller_id`;
+  FROM listings l JOIN users u ON u.id = l.seller_id LEFT JOIN colleges c ON c.id = l.college_id`;
+
+export const CATEGORIES = ["GENERAL", "MAJOR", "ELECTIVE"];
 
 export function createMarket(db) {
   const q = {
@@ -64,6 +66,9 @@ export function createMarket(db) {
       title: row.title,
       author: row.author,
       course: row.course,
+      college: row.college_code ? { code: row.college_code, name: row.college_name } : null,
+      category: row.category,
+      department: row.department,
       condition: row.condition,
       price: row.price,
       description: row.description,
@@ -92,6 +97,14 @@ export function createMarket(db) {
         listing: { title: r.listing_title, price: r.listing_price, status: r.listing_status, sellerName: r.seller_name },
       }),
     };
+  }
+
+  // 단과대학 코드 → id. 없는 코드는 입력 오류.
+  const collegeByCode = db.prepare("SELECT id FROM colleges WHERE code = ?");
+  function collegeId(code) {
+    const c = collegeByCode.get(code);
+    if (!c) throw new ApiError(400, "BAD_INPUT", "단과대학 값이 올바르지 않습니다.");
+    return c.id;
   }
 
   // 숨김 처리된 교재는 판매자와 관리자만 볼 수 있다. 다른 사람에게는 없는 것처럼 404.
@@ -205,10 +218,11 @@ export function createMarket(db) {
         const t = now();
         const r = db
           .prepare(
-            `INSERT INTO listings(seller_id,title,author,course,condition,price,description,status,created_at,updated_at)
-             VALUES (?,?,?,?,?,?,?,'ON_SALE',?,?)`,
+            `INSERT INTO listings(seller_id,title,author,course,condition,price,description,college_id,category,department,status,created_at,updated_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,'ON_SALE',?,?)`,
           )
-          .run(user.id, input.title, input.author, input.course, input.condition, input.price, input.description, t, t);
+          .run(user.id, input.title, input.author, input.course, input.condition, input.price, input.description,
+            collegeId(input.college), input.category, input.department, t, t);
         const id = Number(r.lastInsertRowid);
         log(id, user.id, "CREATE", `${input.price.toLocaleString("ko-KR")}원에 판매 등록`);
         return shapeListing(q.listing.get(id), user);
@@ -223,10 +237,11 @@ export function createMarket(db) {
       return transaction(db, () => {
         const r = db
           .prepare(
-            `UPDATE listings SET title=?,author=?,course=?,condition=?,price=?,description=?,updated_at=?
+            `UPDATE listings SET title=?,author=?,course=?,condition=?,price=?,description=?,college_id=?,category=?,department=?,updated_at=?
               WHERE id=? AND status='ON_SALE'`,
           )
-          .run(input.title, input.author, input.course, input.condition, input.price, input.description, now(), id);
+          .run(input.title, input.author, input.course, input.condition, input.price, input.description,
+            collegeId(input.college), input.category, input.department, now(), id);
         mustChange(r, "판매중인 교재만 수정할 수 있습니다.");
         if (row.price !== input.price) log(id, user.id, "UPDATE", `가격 ${row.price.toLocaleString("ko-KR")}원 → ${input.price.toLocaleString("ko-KR")}원`);
         else log(id, user.id, "UPDATE", "판매 정보 수정");

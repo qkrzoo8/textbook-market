@@ -24,13 +24,18 @@ const seller = users.create({ email: "seller@book.test", name: "김판매", pass
 const buyer = users.create({ email: "buyer@book.test", name: "이구매", password });
 const buyer2 = users.create({ email: "buyer2@book.test", name: "박학생", password });
 
-const L = (title, author, course, condition, price, description) =>
-  market.createListing({ title, author, course, condition, price, description }, seller);
+const L = (title, author, course, condition, price, description, college = "ENG", category = "MAJOR", department = "컴퓨터공학부") =>
+  market.createListing({ title, author, course, condition, price, description, college, category, department }, seller);
 
 L("자료구조 (C언어판)", "천인국", "자료구조", "A", 15000, "필기 거의 없음. 직거래는 공대 7호관.");
 const os = L("운영체제 10판", "Silberschatz", "운영체제", "B", 22000, "형광펜 일부 있음.");
 const db1 = L("데이터베이스 시스템", "Elmasri", "데이터베이스", "B", 18000, "");
 const net = L("컴퓨터 네트워킹 하향식 접근", "Kurose", "컴퓨터네트워크", "C", 9000, "표지 손상, 내용은 깨끗함.");
+// 다른 단과대학·구분 예시
+L("대학 글쓰기", "편집부", "글쓰기", "A", 6000, "교양 필수 교재", "ETC", "GENERAL", "");
+L("심리학의 이해", "Myers", "심리학개론", "B", 12000, "", "SOC", "ELECTIVE", "");
+L("경영학원론", "이명호", "경영학원론", "B", 14000, "", "BIZ", "MAJOR", "경영학과");
+L("일반화학 (제14판)", "Chang", "일반화학", "A", 25000, "1학년 공통", "SCI", "GENERAL", "");
 
 // 운영체제: 구매 요청 2건 (대기중)
 market.createRequest(os.id, { message: "내일 오후에 가능할까요?" }, buyer);
