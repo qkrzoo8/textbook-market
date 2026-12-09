@@ -129,6 +129,17 @@ stateDiagram-v2
 
 화면은 30초마다 안 읽은 수를 확인합니다(실시간 푸시는 범위 밖).
 
+## 4-2. 운영·보안 처리
+
+| 항목 | 내용 |
+| --- | --- |
+| 보안 헤더 | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, CSP(`default-src 'self'`) |
+| 비밀정보 | JWT 키·시드 비밀번호는 `.env`에만, `.env`는 `.gitignore` |
+| 요청 기록 | 방법·경로·상태·처리 시간 (`ACCESS_LOG`) |
+| 종료 | SIGTERM 시 진행 중 요청을 마치고 DB를 닫은 뒤 종료 |
+| 백업 | `deploy/backup.sh` (VACUUM INTO, 실행 중에도 일관된 사본) |
+| 상태 확인 | `GET /api/health` 가 DB 쿼리까지 확인 |
+
 ## 5. 데이터 모델 (ERD)
 
 ```mermaid
