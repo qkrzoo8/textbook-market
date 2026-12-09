@@ -46,6 +46,17 @@ stateDiagram-v2
 
 `SOLD`, `WITHDRAWN`, `REJECTED`, `CANCELED`, `COMPLETED`는 **종료 상태**이며 어떤 API로도 바꿀 수 없습니다.
 
+### 신고 (reports.status)
+
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN: 신고 (판매자가 아닌 회원)
+    OPEN --> RESOLVED: 처리 (관리자) — 글 숨김, 같은 글의 다른 OPEN 신고도 함께 처리
+    OPEN --> DISMISSED: 기각 (관리자)
+    RESOLVED --> [*]
+    DISMISSED --> [*]
+```
+
 관리자 숨김(`hidden`)은 거래 상태와 독립된 플래그입니다. 숨김 상태에서는 목록·상세에서 사라지고(판매자·관리자 제외) 새 요청과 수락이 막힙니다.
 
 ## 3. 행동별 실행 주체와 조건
@@ -64,6 +75,9 @@ stateDiagram-v2
 | 요청 취소 | `POST /api/requests/:id/cancel` | 요청한 구매자 본인 | 요청 `PENDING` 또는 `ACCEPTED` | 요청 → `CANCELED`, (ACCEPTED였다면) 판매글 → `ON_SALE` | 403, 409 |
 | 예약 해제 | `POST /api/listings/:id/release` | 판매자 | 판매글 `RESERVED` | 수락 요청 → `REJECTED`, 판매글 → `ON_SALE` | 403, 409 |
 | 거래 완료 | `POST /api/listings/:id/complete` | 판매자 | 판매글 `RESERVED`, 수락 요청 존재 | 요청 → `COMPLETED`, 판매글 → `SOLD` | 403, 409 |
+| 신고 | `POST /api/listings/:id/reports` | 판매자가 아닌 회원 | 공개된 글, 같은 글에 내 OPEN 신고 없음 | 신고 | 401, 403, 404, 409 `DUPLICATE_REPORT` |
+| 신고 처리 | `POST /api/admin/reports/:id/resolve` | 관리자 | 신고 `OPEN` | 같은 글의 OPEN 신고 전부 → `RESOLVED`, 글 숨김, 이력 | 403, 409 |
+| 신고 기각 | `POST /api/admin/reports/:id/dismiss` | 관리자 | 신고 `OPEN` | 신고 → `DISMISSED` | 403, 409 |
 | 숨김/해제 | `PATCH /api/admin/listings/:id/visibility` | 관리자 | 현재 값과 다름 | 판매글 + 이력 | 403, 409 |
 
 ### 설계 결정
@@ -94,6 +108,8 @@ erDiagram
     listings ||--o{ purchase_requests : "받음"
     listings ||--o{ listing_events : "이력"
     users ||--o{ listing_events : "행위자"
+    listings ||--o{ reports : "신고됨"
+    users ||--o{ reports : "신고"
     users {
         int id PK
         text email UK
@@ -135,6 +151,18 @@ erDiagram
         text detail
         text created_at
     }
+    reports {
+        int id PK
+        int listing_id FK
+        int reporter_id FK
+        text reason "FAKE | INAPPROPRIATE | SPAM | OTHER"
+        text detail
+        text status "OPEN | RESOLVED | DISMISSED"
+        int handled_by FK
+        text resolution_note
+        text created_at
+        text handled_at
+    }
     idempotency_keys {
         int user_id PK
         text key PK
@@ -172,6 +200,10 @@ erDiagram
 | POST | `/api/requests/:id/reject` | 필요 | 거절 |
 | POST | `/api/requests/:id/cancel` | 필요 | 취소 |
 | PATCH | `/api/admin/listings/:id/visibility` | 관리자 | `{hidden, reason}` |
+| POST | `/api/listings/:id/reports` | 필요 | 신고 `{reason, detail}` |
+| GET | `/api/admin/reports?status=` | 관리자 | 신고 목록 (대기 중 먼저) |
+| POST | `/api/admin/reports/:id/resolve` | 관리자 | 신고 처리 + 글 숨김 `{note}` |
+| POST | `/api/admin/reports/:id/dismiss` | 관리자 | 신고 기각 `{note}` |
 
 상태 코드: 400 입력 오류, 401 인증 필요·만료, 403 권한 없음, 404 없음(숨김 포함), 409 상태·중복 충돌, 422 Idempotency 키 재사용 오류, 500 처리 중 오류(변경 없음).
 
