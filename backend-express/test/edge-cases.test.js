@@ -66,3 +66,14 @@ test("보안 헤더가 모든 응답에 붙는다", async () => {
   assert.match(r.headers.get("content-security-policy"), /default-src 'self'/);
   assert.equal(r.headers.get("x-powered-by"), null);
 });
+
+test("대기중 요청을 취소하면 같은 교재에 다시 요청할 수 있다", async () => {
+  const l = await t.createListing(seller.token, { title: "재요청 테스트" });
+  const first = await t.requestBuy(buyer.token, l.id);
+  assert.equal(first.status, 201);
+  assert.equal((await t.call("POST", `/requests/${first.body.id}/cancel`, { token: buyer.token })).status, 200);
+  const again = await t.requestBuy(buyer.token, l.id);
+  assert.equal(again.status, 201);
+  assert.notEqual(again.body.id, first.body.id);
+  assert.equal(t.count("SELECT COUNT(*) n FROM purchase_requests WHERE listing_id=? AND buyer_id=?", l.id, buyer.user.id), 2);
+});
