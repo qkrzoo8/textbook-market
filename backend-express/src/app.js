@@ -5,6 +5,7 @@ import { createUserRepo } from "./users.js";
 import { createAuth } from "./auth.js";
 import { createMarket, LISTING_STATUS } from "./market.js";
 import { createIdempotency } from "./idempotency.js";
+import { createReports, REPORT_REASONS } from "./reports.js";
 import { parseBody, idParam } from "./validate.js";
 
 const LISTING_SPEC = {
@@ -21,6 +22,7 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   const auth = createAuth({ users, secretHex: jwtSecret, ttl: tokenTtl });
   const market = createMarket(db);
   const idempotent = createIdempotency(db);
+  const reports = createReports(db);
 
   const app = express();
   app.disable("x-powered-by");
@@ -124,6 +126,16 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   api.post("/requests/:id/cancel", (req, res) =>
     res.json(market.cancelRequest(idParam(req.params.id), auth.currentUser(req))),
   );
+
+  // ---------- 신고 ----------
+  api.post("/listings/:id/reports", (req, res) => {
+    const user = auth.currentUser(req);
+    const input = parseBody(req.body, {
+      reason: { type: "enum", values: REPORT_REASONS, required: true, label: "신고 사유" },
+      detail: { type: "string", max: 500, default: "", label: "상세 내용" },
+    });
+    res.status(201).json(reports.create(idParam(req.params.id), input, user));
+  });
 
   // ---------- 관리자 ----------
   api.patch("/admin/listings/:id/visibility", (req, res) => {
