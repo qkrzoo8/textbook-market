@@ -75,6 +75,8 @@ export const api = {
   cancel: (rid) => request(`/requests/${rid}/cancel`, { method: "POST" }),
   myListings: () => request("/me/listings"),
   myRequests: () => request("/me/requests"),
+  review: (rid, rating, comment) => request(`/requests/${rid}/review`, { method: "POST", body: { rating, comment } }),
+  sellerReviews: (uid) => request(`/users/${uid}/reviews`),
   report: (id, reason, detail) => request(`/listings/${id}/reports`, { method: "POST", body: { reason, detail } }),
   adminReports: (status) => request(`/admin/reports${qs({ status })}`),
   resolveReport: (rid, note) => request(`/admin/reports/${rid}/resolve`, { method: "POST", body: { note } }),
@@ -107,5 +109,6 @@ export const ACTION_LABEL = {
 };
 export const REPORT_REASON_LABEL = { FAKE: "허위 매물", INAPPROPRIATE: "부적절한 내용", SPAM: "광고·도배", OTHER: "기타" };
 export const REPORT_STATUS_LABEL = { OPEN: "처리 대기", RESOLVED: "처리됨(숨김)", DISMISSED: "기각" };
+export const stars = (n) => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
 export const won = (n) => `${Number(n).toLocaleString("ko-KR")}원`;
 export const when = (iso) => new Date(iso).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
