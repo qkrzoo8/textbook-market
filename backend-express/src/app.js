@@ -6,6 +6,7 @@ import { createAuth } from "./auth.js";
 import { createMarket, LISTING_STATUS } from "./market.js";
 import { createIdempotency } from "./idempotency.js";
 import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
+import { createReviews } from "./reviews.js";
 import { parseBody, idParam } from "./validate.js";
 
 const LISTING_SPEC = {
@@ -23,6 +24,7 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   const market = createMarket(db);
   const idempotent = createIdempotency(db);
   const reports = createReports(db);
+  const reviews = createReviews(db);
 
   const app = express();
   app.disable("x-powered-by");
@@ -126,6 +128,16 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   api.post("/requests/:id/cancel", (req, res) =>
     res.json(market.cancelRequest(idParam(req.params.id), auth.currentUser(req))),
   );
+
+  // ---------- 거래 후기 ----------
+  api.post("/requests/:id/review", (req, res) => {
+    const user = auth.currentUser(req);
+    const input = parseBody(req.body, {
+      rating: { type: "int", min: 1, max: 5, required: true, label: "평점" },
+      comment: { type: "string", max: 300, default: "", label: "후기" },
+    });
+    res.status(201).json(reviews.create(idParam(req.params.id), input, user));
+  });
 
   // ---------- 신고 ----------
   api.post("/listings/:id/reports", (req, res) => {
