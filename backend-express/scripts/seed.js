@@ -24,7 +24,7 @@ const seller = users.create({ email: "seller@book.test", name: "김판매", pass
 const buyer = users.create({ email: "buyer@book.test", name: "이구매", password });
 const buyer2 = users.create({ email: "buyer2@book.test", name: "박학생", password });
 
-const L = (title, author, course, condition, price, description, college = "ENG", category = "MAJOR", department = "컴퓨터공학부") =>
+const L = (title, author, course, condition, price, description, college = "ENG", category = "MAJOR", department = "컴퓨터인공지능학부") =>
   market.createListing({ title, author, course, condition, price, description, college, category, department }, seller);
 
 L("자료구조 (C언어판)", "천인국", "자료구조", "A", 15000, "필기 거의 없음. 직거래는 공대 7호관.");

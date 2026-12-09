@@ -47,7 +47,7 @@ export async function startServer() {
     course: "운영체제",
     college: "ENG",
     category: "MAJOR",
-    department: "컴퓨터공학부",
+    department: "컴퓨터인공지능학부",
     condition: "B",
     price: 20000,
     description: "",
