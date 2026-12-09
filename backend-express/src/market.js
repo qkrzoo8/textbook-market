@@ -11,12 +11,15 @@ const notFound = (what = "교재를") => new ApiError(404, "NOT_FOUND", `${what}
 const forbidden = (msg) => new ApiError(403, "FORBIDDEN", msg);
 const invalidState = (msg) => new ApiError(409, "INVALID_STATE", msg);
 
+// 판매글 조회의 공통 SELECT (판매자 이름, 대기 요청 수 포함)
+const LISTING_SELECT = `SELECT l.*, u.name AS seller_name,
+       (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count
+  FROM listings l JOIN users u ON u.id = l.seller_id`;
+
 export function createMarket(db) {
   const q = {
     listing: db.prepare(
-      `SELECT l.*, u.name AS seller_name,
-              (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count
-         FROM listings l JOIN users u ON u.id = l.seller_id WHERE l.id = ?`,
+      `${LISTING_SELECT} WHERE l.id = ?`,
     ),
     request: db.prepare(
       `SELECT r.*, u.name AS buyer_name FROM purchase_requests r JOIN users u ON u.id = r.buyer_id WHERE r.id = ?`,
@@ -117,9 +120,7 @@ export function createMarket(db) {
       }
       const rows = db
         .prepare(
-          `SELECT l.*, u.name AS seller_name,
-                  (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count
-             FROM listings l JOIN users u ON u.id = l.seller_id
+          `${LISTING_SELECT}
             ${where.length ? "WHERE " + where.join(" AND ") : ""}
             ORDER BY CASE l.status WHEN 'ON_SALE' THEN 0 WHEN 'RESERVED' THEN 1 ELSE 2 END, l.id DESC
             LIMIT 200`,
@@ -131,9 +132,7 @@ export function createMarket(db) {
     myListings(user) {
       return db
         .prepare(
-          `SELECT l.*, u.name AS seller_name,
-                  (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count
-             FROM listings l JOIN users u ON u.id = l.seller_id WHERE l.seller_id = ? ORDER BY l.id DESC`,
+          `${LISTING_SELECT} WHERE l.seller_id = ? ORDER BY l.id DESC`,
         )
         .all(user.id)
         .map((r) => shapeListing(r, user));
