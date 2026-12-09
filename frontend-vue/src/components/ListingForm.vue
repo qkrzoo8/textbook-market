@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref, onMounted } from "vue";
+import { reactive, ref, onMounted, watch } from "vue";
 import { api, newIdempotencyKey, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
 import { ui, run, go } from "../ui";
 
@@ -16,6 +16,26 @@ const form = reactive({
   description: "",
 });
 const colleges = ref([]);
+const departments = ref([]);
+const courseOptions = ref([]);
+
+// 단과대학을 바꾸면 학과 목록, 단과대학·구분·학과를 바꾸면 과목 자동완성 목록을 다시 불러온다
+watch(
+  () => form.college,
+  async (code) => (departments.value = code ? await api.departments(code).catch(() => []) : []),
+);
+watch(
+  () => [form.college, form.category, form.department],
+  async ([college, category, department]) => {
+    if (!college) return (courseOptions.value = []);
+    const list = await api
+      .courses({ college, category, department: category === "MAJOR" ? department : "" })
+      .catch(() => []);
+    // 교양은 공통·기타 과목도 함께 추천
+    const common = category === "GENERAL" && college !== "ETC" ? await api.courses({ college: "ETC", category }).catch(() => []) : [];
+    courseOptions.value = [...new Set([...list, ...common].map((c) => c.name))];
+  },
+);
 const ready = ref(!props.id);
 // 이 폼 한 번에 대한 키. 버튼을 여러 번 눌러도 교재는 하나만 등록된다.
 const key = newIdempotencyKey();
@@ -72,9 +92,15 @@ function save() {
           </label>
         </fieldset>
       </div>
-      <label v-if="form.category === 'MAJOR'">학과<input v-model="form.department" maxlength="40" placeholder="예: 컴퓨터공학부" /></label>
+      <label v-if="form.category === 'MAJOR'">학과
+        <input v-model="form.department" maxlength="40" list="department-options" placeholder="목록에서 고르거나 직접 입력" />
+        <datalist id="department-options"><option v-for="d in departments" :key="d" :value="d" /></datalist>
+      </label>
       <div class="two">
-        <label>과목명<input v-model="form.course" maxlength="60" placeholder="예: 운영체제" /></label>
+        <label>과목명
+          <input v-model="form.course" maxlength="60" list="course-options" placeholder="목록에서 고르거나 직접 입력" />
+          <datalist id="course-options"><option v-for="c in courseOptions" :key="c" :value="c" /></datalist>
+        </label>
         <label>저자<input v-model="form.author" maxlength="60" /></label>
       </div>
       <div class="two">
