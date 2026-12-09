@@ -108,6 +108,7 @@ stateDiagram-v2
 | 화면에서 연타 | 처리 중에는 버튼 비활성화, 새 작업 무시 | `ui.js` `run()` |
 | 여러 테이블 변경 중 실패 | `BEGIN IMMEDIATE … COMMIT`, 예외 시 `ROLLBACK`. 테스트에서 고장 주입(failpoint)으로 확인 | `db.js` `transaction()` |
 | 같은 이메일 동시 가입 | `users.email UNIQUE` 제약 → 409 | `users.js` |
+| 비밀번호 무차별 대입 | 같은 이메일로 10분 안에 5번 실패하면 10분간 429 (`login_failures` 테이블, 성공 시 초기화) | `throttle.js` |
 
 ## 4-1. 알림
 
@@ -257,6 +258,8 @@ erDiagram
 | POST | `/api/auth/signup` | - | 회원가입 `{email, name, password}` → 201 + 토큰 |
 | POST | `/api/auth/login` | - | 로그인 → 토큰 |
 | GET | `/api/me` | 필요 | 내 정보 |
+| PATCH | `/api/me` | 필요 | 이름 변경 `{name}` |
+| POST | `/api/me/password` | 필요 | 비밀번호 변경 `{currentPassword, newPassword}` → 204 |
 | GET | `/api/me/listings` | 필요 | 내 판매글 |
 | GET | `/api/me/requests` | 필요 | 내 구매 요청 |
 | GET | `/api/colleges` | - | 단과대학 목록과 판매중 교재 수(구분별) |
@@ -291,12 +294,12 @@ erDiagram
 | POST | `/api/admin/reports/:id/resolve` | 관리자 | 신고 처리 + 글 숨김 `{note}` |
 | POST | `/api/admin/reports/:id/dismiss` | 관리자 | 신고 기각 `{note}` |
 
-상태 코드: 400 입력 오류, 401 인증 필요·만료, 403 권한 없음, 404 없음(숨김 포함), 409 상태·중복 충돌, 422 Idempotency 키 재사용 오류, 500 처리 중 오류(변경 없음).
+상태 코드: 400 입력 오류, 401 인증 필요·만료, 403 권한 없음, 404 없음(숨김 포함), 409 상태·중복 충돌, 422 Idempotency 키 재사용 오류, 429 로그인 시도 초과, 500 처리 중 오류(변경 없음).
 
 ## 7. 구현하지 않은 것 / 한계
 
 - 채팅·결제·사진 업로드는 범위 밖입니다(직거래 전제). 판매자에게 남기는 메시지(300자)로 대신합니다.
 - 거래 완료는 판매자 단독 기록이며, 구매자 확인 단계는 없습니다. 대신 완료 후 구매자가 후기(평점)를 남겨 판매자 신뢰도를 보여줍니다.
 - JWT는 탭의 sessionStorage에 저장합니다. 토큰 폐기(서버 측 로그아웃) 목록은 없어 만료 시간(기본 2시간)까지 유효합니다.
-- 로그인 시도 횟수 제한이 없습니다.
+- 로그인 시도 제한은 이메일 기준이라, 여러 이메일을 번갈아 시도하는 공격(IP 기준 제한)은 막지 않습니다.
 - Node 단일 프로세스와 SQLite 파일 하나를 전제로 합니다. 여러 서버로 확장하면 DB 교체가 필요합니다.
