@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { api, getSession, newIdempotencyKey, won, when, stars, CONDITION_LABEL, CATEGORY_LABEL, ACTION_LABEL } from "../api";
-import { ui, run, go, fetchData } from "../ui";
+import { ui, run, go, fetchData, notify } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 import ReportBox from "./ReportBox.vue";
 import ReviewForm from "./ReviewForm.vue";
@@ -65,6 +65,16 @@ function remove() {
     go("/my/listings");
   }, "판매글을 삭제했습니다.");
 }
+// 같은 수업 친구에게 보낼 수 있게 글 주소를 복사한다 (클립보드 API가 없으면 주소를 보여줌)
+async function copyLink() {
+  const url = location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    notify("글 주소를 복사했습니다.", "ok");
+  } catch {
+    notify(`이 주소를 복사해 공유하세요: ${url}`);
+  }
+}
 const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTED"));
 </script>
 
@@ -85,6 +95,7 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
           {{ listing.favorited ? "♥" : "♡" }} 찜 {{ listing.favoriteCount }}
         </button>
         <span v-else class="muted"><small>♥ {{ listing.favoriteCount }}</small></span>
+        <button class="secondary small" type="button" @click="copyLink">링크 복사</button>
       </div>
       <h1>{{ listing.title }}</h1>
       <p class="price big">{{ won(listing.price) }}</p>
