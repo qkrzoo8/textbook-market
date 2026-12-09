@@ -10,6 +10,7 @@ import { createReviews } from "./reviews.js";
 import { createCourses } from "./courses.js";
 import { createNotifications } from "./notifications.js";
 import { createFavorites } from "./favorites.js";
+import { createLoginThrottle } from "./throttle.js";
 import { parseBody, idParam } from "./validate.js";
 
 const LISTING_SPEC = {
@@ -24,7 +25,7 @@ const LISTING_SPEC = {
   description: { type: "string", max: 2000, default: "", label: "설명" },
 };
 
-export function createApp({ db, jwtSecret, tokenTtl } = {}) {
+export function createApp({ db, jwtSecret, tokenTtl, clock } = {}) {
   const users = createUserRepo(db);
   const auth = createAuth({ users, secretHex: jwtSecret, ttl: tokenTtl });
   const market = createMarket(db);
@@ -34,6 +35,7 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   const courses = createCourses(db);
   const notifications = createNotifications(db);
   const favorites = createFavorites(db);
+  const throttle = createLoginThrottle(db, { clock });
 
   const app = express();
   app.disable("x-powered-by");
@@ -58,8 +60,14 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
       email: { type: "string", required: true, max: 254, label: "이메일" },
       password: { type: "string", required: true, max: 72, raw: true, label: "비밀번호" },
     });
-    const user = users.verify(input.email.toLowerCase(), input.password);
-    if (!user) throw new ApiError(401, "INVALID_CREDENTIALS", "이메일 또는 비밀번호를 확인하세요.");
+    const email = input.email.toLowerCase();
+    throttle.check(email);
+    const user = users.verify(email, input.password);
+    if (!user) {
+      throttle.fail(email);
+      throw new ApiError(401, "INVALID_CREDENTIALS", "이메일 또는 비밀번호를 확인하세요.");
+    }
+    throttle.succeed(email);
     res.json({ accessToken: auth.issueToken(user), expiresIn: auth.ttl, user });
   });
 
