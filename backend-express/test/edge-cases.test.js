@@ -58,3 +58,11 @@ test("잘못된 ID·없는 경로는 400·404 JSON 오류", async () => {
   assert.equal(r.status, 404);
   assert.equal(r.body.code, "NOT_FOUND");
 });
+
+test("보안 헤더가 모든 응답에 붙는다", async () => {
+  const r = await t.call("GET", "/health");
+  assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(r.headers.get("x-frame-options"), "DENY");
+  assert.match(r.headers.get("content-security-policy"), /default-src 'self'/);
+  assert.equal(r.headers.get("x-powered-by"), null);
+});

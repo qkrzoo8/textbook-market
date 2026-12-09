@@ -41,6 +41,16 @@ export function createApp({ db, jwtSecret, tokenTtl, clock } = {}) {
 
   const app = express();
   app.disable("x-powered-by");
+  // 기본 보안 헤더: MIME 추측 금지, 다른 사이트 iframe 삽입 금지, 외부 스크립트 차단
+  app.use((_, res, next) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "same-origin",
+      "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+    });
+    next();
+  });
   app.use(express.json({ limit: "64kb" }));
   const api = express.Router();
 
