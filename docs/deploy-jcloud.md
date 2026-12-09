@@ -8,6 +8,16 @@
 - 인스턴스의 외부 접속 주소와, 웹 서비스용으로 열린(포워딩된) 포트 번호
   - JCloud는 인스턴스마다 외부 포트가 내부 포트로 연결됩니다. 콘솔의 포트 포워딩/보안 그룹 화면에서 **외부 포트 → 내부 포트** 대응을 확인하세요. 아래에서는 내부 포트를 `8000`으로 가정합니다.
 
+## 빠른 방법: 배포 스크립트
+
+```bash
+git clone https://github.com/qkrzoo8/textbook-market.git
+cd textbook-market
+bash deploy/setup.sh      # Node 설치(필요 시) → 설치 → 테스트 → 빌드 → .env 생성 → 시드 → systemd 등록
+```
+
+이후 코드 업데이트는 `bash deploy/update.sh`. 아래는 스크립트가 하는 일을 손으로 하는 방법입니다.
+
 ## 1. Node.js 설치 (22.13 이상, 24 권장)
 
 ```bash
