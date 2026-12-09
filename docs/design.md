@@ -75,6 +75,7 @@ stateDiagram-v2
 | 요청 취소 | `POST /api/requests/:id/cancel` | 요청한 구매자 본인 | 요청 `PENDING` 또는 `ACCEPTED` | 요청 → `CANCELED`, (ACCEPTED였다면) 판매글 → `ON_SALE` | 403, 409 |
 | 예약 해제 | `POST /api/listings/:id/release` | 판매자 | 판매글 `RESERVED` | 수락 요청 → `REJECTED`, 판매글 → `ON_SALE` | 403, 409 |
 | 거래 완료 | `POST /api/listings/:id/complete` | 판매자 | 판매글 `RESERVED`, 수락 요청 존재 | 요청 → `COMPLETED`, 판매글 → `SOLD` | 403, 409 |
+| 후기 작성 | `POST /api/requests/:id/review` | 해당 요청의 구매자 본인 | 요청 `COMPLETED`, 아직 후기 없음 (`reviews.request_id UNIQUE`) | 후기 | 403, 409 `INVALID_STATE`/`DUPLICATE_REVIEW` |
 | 신고 | `POST /api/listings/:id/reports` | 판매자가 아닌 회원 | 공개된 글, 같은 글에 내 OPEN 신고 없음 | 신고 | 401, 403, 404, 409 `DUPLICATE_REPORT` |
 | 신고 처리 | `POST /api/admin/reports/:id/resolve` | 관리자 | 신고 `OPEN` | 같은 글의 OPEN 신고 전부 → `RESOLVED`, 글 숨김, 이력 | 403, 409 |
 | 신고 기각 | `POST /api/admin/reports/:id/dismiss` | 관리자 | 신고 `OPEN` | 신고 → `DISMISSED` | 403, 409 |
@@ -87,6 +88,7 @@ stateDiagram-v2
 - **수락 시 다른 요청 자동 거절**: 한 권은 한 명에게만 팔 수 있으므로, 수락·예약·나머지 거절을 하나의 트랜잭션으로 묶었습니다. 중간에 실패하면 모두 되돌립니다.
 - **예약이 풀리면 다시 판매중**: 자동 거절된 다른 구매자는 교재가 다시 `ON_SALE`이 되면 새로 요청할 수 있습니다(이전 요청을 되살리지 않음 — 이미 다른 데 샀을 수 있으므로).
 - **완료는 판매자가 기록**: 직거래 후 판매자가 완료를 누릅니다. 구매자 확인 단계는 범위에서 제외했습니다(한계 참고).
+- **후기는 완료된 거래에만**: 실제로 거래한 구매자만 평점을 남길 수 있어 허위 평점을 막습니다. 요청 하나당 하나(UNIQUE).
 
 ## 4. 중복 요청·일관성 처리
 
@@ -109,6 +111,7 @@ erDiagram
     listings ||--o{ listing_events : "이력"
     users ||--o{ listing_events : "행위자"
     listings ||--o{ reports : "신고됨"
+    purchase_requests ||--o| reviews : "후기"
     users ||--o{ reports : "신고"
     users {
         int id PK
@@ -163,6 +166,16 @@ erDiagram
         text created_at
         text handled_at
     }
+    reviews {
+        int id PK
+        int request_id FK "UNIQUE"
+        int listing_id FK
+        int seller_id FK
+        int buyer_id FK
+        int rating "1~5"
+        text comment
+        text created_at
+    }
     idempotency_keys {
         int user_id PK
         text key PK
@@ -200,6 +213,8 @@ erDiagram
 | POST | `/api/requests/:id/reject` | 필요 | 거절 |
 | POST | `/api/requests/:id/cancel` | 필요 | 취소 |
 | PATCH | `/api/admin/listings/:id/visibility` | 관리자 | `{hidden, reason}` |
+| POST | `/api/requests/:id/review` | 필요 | 거래 후기 `{rating 1~5, comment}` |
+| GET | `/api/users/:id/reviews` | - | 판매자가 받은 후기·평균 평점 |
 | POST | `/api/listings/:id/reports` | 필요 | 신고 `{reason, detail}` |
 | GET | `/api/admin/reports?status=` | 관리자 | 신고 목록 (대기 중 먼저) |
 | POST | `/api/admin/reports/:id/resolve` | 관리자 | 신고 처리 + 글 숨김 `{note}` |
@@ -210,7 +225,7 @@ erDiagram
 ## 7. 구현하지 않은 것 / 한계
 
 - 채팅·결제·사진 업로드는 범위 밖입니다(직거래 전제). 판매자에게 남기는 메시지(300자)로 대신합니다.
-- 거래 완료는 판매자 단독 기록이며, 구매자 확인·후기 기능은 없습니다.
+- 거래 완료는 판매자 단독 기록이며, 구매자 확인 단계는 없습니다. 대신 완료 후 구매자가 후기(평점)를 남겨 판매자 신뢰도를 보여줍니다.
 - JWT는 탭의 sessionStorage에 저장합니다. 토큰 폐기(서버 측 로그아웃) 목록은 없어 만료 시간(기본 2시간)까지 유효합니다.
 - 로그인 시도 횟수 제한이 없습니다.
 - Node 단일 프로세스와 SQLite 파일 하나를 전제로 합니다. 여러 서버로 확장하면 DB 교체가 필요합니다.
