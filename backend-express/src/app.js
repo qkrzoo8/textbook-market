@@ -7,6 +7,7 @@ import { createMarket, LISTING_STATUS, CATEGORIES } from "./market.js";
 import { createIdempotency } from "./idempotency.js";
 import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
 import { createReviews } from "./reviews.js";
+import { createCourses } from "./courses.js";
 import { parseBody, idParam } from "./validate.js";
 
 const LISTING_SPEC = {
@@ -28,6 +29,7 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   const idempotent = createIdempotency(db);
   const reports = createReports(db);
   const reviews = createReviews(db);
+  const courses = createCourses(db);
 
   const app = express();
   app.disable("x-powered-by");
@@ -74,6 +76,13 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
   });
 
   api.get("/colleges", (_, res) => res.json(market.colleges()));
+  api.get("/colleges/:code/departments", (req, res) => res.json(courses.departments(String(req.params.code))));
+  api.get("/courses", (req, res) => {
+    const str = (k, max = 40) => (typeof req.query[k] === "string" ? req.query[k].trim().slice(0, max) : "");
+    const category = str("category");
+    if (category && !CATEGORIES.includes(category)) throw new ApiError(400, "BAD_INPUT", "category 값이 올바르지 않습니다.");
+    res.json(courses.search({ college: str("college"), category, department: str("department"), q: str("q") }));
+  });
 
   api.get("/listings/:id", (req, res) => res.json(market.getListing(idParam(req.params.id), auth.optionalUser(req))));
   api.get("/listings/:id/events", (req, res) =>
