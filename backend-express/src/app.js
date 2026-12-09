@@ -67,7 +67,10 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
     const status = typeof req.query.status === "string" ? req.query.status : "";
     if (status && !LISTING_STATUS.includes(status)) throw new ApiError(400, "BAD_INPUT", "status 값이 올바르지 않습니다.");
     const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 50) : "";
-    res.json(market.listListings({ q, status, includeHidden: req.query.includeHidden === "1" }, viewer));
+    const college = typeof req.query.college === "string" ? req.query.college : "";
+    const category = typeof req.query.category === "string" ? req.query.category : "";
+    if (category && !CATEGORIES.includes(category)) throw new ApiError(400, "BAD_INPUT", "category 값이 올바르지 않습니다.");
+    res.json(market.listListings({ q, status, college, category, includeHidden: req.query.includeHidden === "1" }, viewer));
   });
 
   api.get("/listings/:id", (req, res) => res.json(market.getListing(idParam(req.params.id), auth.optionalUser(req))));
