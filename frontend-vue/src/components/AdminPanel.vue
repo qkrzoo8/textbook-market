@@ -4,7 +4,9 @@ import { api, won } from "../api";
 import { ui, run } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 import AdminReports from "./AdminReports.vue";
-const tab = ref("reports");
+import AdminUsers from "./AdminUsers.vue";
+import AdminStats from "./AdminStats.vue";
+const tab = ref("stats");
 const items = ref([]);
 const load = async () => (items.value = await api.listings({ includeHidden: "1", size: 50 }));
 onMounted(() => run(load));
@@ -23,10 +25,14 @@ function toggle(l) {
 <template>
   <h1>관리자</h1>
   <div class="tabs">
+    <button :class="['tab', { active: tab === 'stats' }]" @click="tab = 'stats'">현황</button>
     <button :class="['tab', { active: tab === 'reports' }]" @click="tab = 'reports'">신고함</button>
+    <button :class="['tab', { active: tab === 'users' }]" @click="tab = 'users'">회원</button>
     <button :class="['tab', { active: tab === 'listings' }]" @click="tab = 'listings'">판매글 관리</button>
   </div>
-  <AdminReports v-if="tab === 'reports'" />
+  <AdminStats v-if="tab === 'stats'" />
+  <AdminReports v-else-if="tab === 'reports'" />
+  <AdminUsers v-else-if="tab === 'users'" />
   <section v-else class="card">
     <h2>판매글 관리</h2>
     <p class="muted"><small>숨긴 판매글은 목록과 상세에서 사라지고 새 구매 요청·수락이 막힙니다. 판매자 본인과 관리자만 볼 수 있습니다.</small></p>
