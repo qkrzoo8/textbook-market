@@ -44,7 +44,12 @@ export function createApp({ db, jwtSecret, tokenTtl, clock } = {}) {
   app.use(express.json({ limit: "64kb" }));
   const api = express.Router();
 
-  api.get("/health", (_, res) => res.json({ status: "ok" }));
+  // 배포 확인용: DB 연결까지 확인한다
+  const startedAt = Date.now();
+  api.get("/health", (_, res) => {
+    const ok = db.prepare("SELECT 1 AS ok").get().ok === 1;
+    res.status(ok ? 200 : 503).json({ status: ok ? "ok" : "db_error", uptimeSec: Math.round((Date.now() - startedAt) / 1000) });
+  });
 
   // ---------- 인증 ----------
   api.post("/auth/signup", (req, res) => {
