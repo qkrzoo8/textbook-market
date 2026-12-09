@@ -35,7 +35,7 @@ const view = computed(() => {
   if (a === "notifications") return { name: "notifications" };
   if (a === "me") return { name: "account" };
   if (a === "users" && b) return { name: "seller", id: Number(b) };
-  return { name: "home" };
+  return { name: "notFound" };
 });
 // 화면마다 브라우저 탭 제목을 바꿔 뒤로가기 기록과 스크린리더에서 구분되게 한다
 const TITLES = {
@@ -51,6 +51,7 @@ const TITLES = {
   account: "내 정보",
   admin: "관리자",
   seller: "판매자 후기",
+  notFound: "없는 페이지",
 };
 watchEffect(() => (document.title = `${TITLES[view.value.name] || "책다리"} | 책다리`));
 const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications", "account"].includes(view.value.name));
@@ -114,6 +115,11 @@ function logout() {
       <MyListings v-else-if="view.name === 'myListings'" />
       <MyRequests v-else-if="view.name === 'myRequests'" />
       <AdminPanel v-else-if="view.name === 'admin' && user?.role === 'ADMIN'" />
+      <section v-else-if="view.name === 'notFound'" class="card narrow">
+        <h1>페이지를 찾을 수 없습니다</h1>
+        <p class="muted">주소가 바뀌었거나 없는 화면입니다.</p>
+        <a class="button" href="#/">처음으로</a>
+      </section>
       <p v-else class="card">관리자만 볼 수 있는 화면입니다.</p>
     </template>
   </main>
