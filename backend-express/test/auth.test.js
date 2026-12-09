@@ -55,3 +55,11 @@ test("인증 필요 API: 토큰 없음·변조 토큰은 401", async () => {
   assert.equal(r.status, 401);
   assert.equal(t.count("SELECT COUNT(*) AS n FROM listings"), 0);
 });
+
+test("로그인: 이메일 대소문자·앞뒤 공백은 무시하고, 응답에 비밀번호 정보는 없다", async () => {
+  await t.signup("case@test.kr", "대소문자");
+  const r = await t.call("POST", "/auth/login", { body: { email: "  CASE@Test.KR ", password: PASSWORD } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.user.email, "case@test.kr");
+  assert.equal("password_hash" in r.body.user || "passwordHash" in r.body.user, false);
+});
