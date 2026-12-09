@@ -44,7 +44,7 @@
 | 편의 | 알림(요청·수락·거절·완료·가격 인하 등), 찜, 내 정보(이름·비밀번호 변경) |
 | 관리 | 관리자 현황 통계, 신고함, 판매글 숨김, 회원 정지 |
 | 보안·일관성 | scrypt 비밀번호 해시, JWT, 서버 권한 검사, 트랜잭션, 중복 요청 방지, 로그인 시도 제한 |
-| 검증·운영 | API 자동화 테스트 87개, 실제 브라우저 흐름 테스트, GitHub Actions, JCloud 배포 스크립트 |
+| 검증·운영 | API 자동화 테스트 98개, 실제 브라우저 흐름 테스트, GitHub Actions, JCloud 배포 스크립트 |
 
 ### 구현하지 않은 기능
 
@@ -200,7 +200,7 @@ erDiagram
 | `frontend-vue/vite.config.js` | 그대로 재사용 | `/api` 프록시 |
 | `market.js`, `reports.js`, `reviews.js`, `admin.js`, `courses.js`, `favorites.js`, `notifications.js`, `idempotency.js`, `throttle.js`, `failpoints.js`, `db.js` | 새로 작성 | 업무 규칙, 상태 전이, 트랜잭션, 부가 기능 |
 | `frontend-vue/src/components/*` (19개), `ui.js` | 새로 작성 | 게시판 단일 화면 → 단과대학·목록·상세·등록·관리자 등 |
-| `test/*` (13개 파일, 87개), `e2e/flow.mjs` | 새로 작성 | 과제 2는 교수님 제공 검사 프로그램만 사용 |
+| `test/*` (14개 파일, 98개), `e2e/flow.mjs` | 새로 작성 | 과제 2는 교수님 제공 검사 프로그램만 사용 |
 
 ### 3-4. 개발 중 해결한 문제
 
@@ -215,7 +215,7 @@ erDiagram
 
 ### 4-1. 자동화 테스트
 
-`npm test`는 테스트마다 메모리 DB로 서버를 새로 띄우고 실제 HTTP 요청을 보내 응답과 **DB에 남은 값**을 함께 확인합니다. 총 **87개, 전부 통과**(약 6초). GitHub Actions에서도 푸시마다 Node 22·24로 린트·테스트·빌드를 실행합니다.
+`npm test`는 테스트마다 메모리 DB로 서버를 새로 띄우고 실제 HTTP 요청을 보내 응답과 **DB에 남은 값**을 함께 확인합니다. 총 **98개, 전부 통과**(약 6초). GitHub Actions에서도 푸시마다 Node 22·24로 린트·테스트·빌드를 실행합니다.
 
 | 범주 | 준비 상태 | 수행 동작 | 예상 결과 | 실제 |
 | --- | --- | --- | --- | --- |
