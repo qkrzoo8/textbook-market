@@ -10,6 +10,8 @@ import MyListings from "./components/MyListings.vue";
 import MyRequests from "./components/MyRequests.vue";
 import AdminPanel from "./components/AdminPanel.vue";
 import CollegePicker from "./components/CollegePicker.vue";
+import NotificationBell from "./components/NotificationBell.vue";
+import NotificationList from "./components/NotificationList.vue";
 import SellerReviews from "./components/SellerReviews.vue";
 
 const user = ref(getSession().user);
@@ -27,10 +29,11 @@ const view = computed(() => {
   if (a === "my" && b === "listings") return { name: "myListings" };
   if (a === "my" && b === "requests") return { name: "myRequests" };
   if (a === "admin") return { name: "admin" };
+  if (a === "notifications") return { name: "notifications" };
   if (a === "users" && b) return { name: "seller", id: Number(b) };
   return { name: "home" };
 });
-const needsLogin = computed(() => ["form", "myListings", "myRequests", "admin"].includes(view.value.name));
+const needsLogin = computed(() => ["form", "myListings", "myRequests", "admin", "notifications"].includes(view.value.name));
 
 function logout() {
   clearSession();
@@ -54,6 +57,7 @@ function logout() {
       </nav>
       <div class="who">
         <template v-if="user">
+          <NotificationBell :key="user.id" />
           <span>{{ user.name }}<em v-if="user.role === 'ADMIN'"> · 관리자</em></span>
           <button class="secondary small" @click="logout">로그아웃</button>
         </template>
@@ -79,6 +83,7 @@ function logout() {
       <ListingDetail v-else-if="view.name === 'detail'" :id="view.id" :key="view.id" />
       <ListingForm v-else-if="view.name === 'form'" :id="view.id" :key="view.id || 'new'" />
       <SellerReviews v-else-if="view.name === 'seller'" :id="view.id" :key="view.id" />
+      <NotificationList v-else-if="view.name === 'notifications'" />
       <MyListings v-else-if="view.name === 'myListings'" />
       <MyRequests v-else-if="view.name === 'myRequests'" />
       <AdminPanel v-else-if="view.name === 'admin' && user?.role === 'ADMIN'" />
