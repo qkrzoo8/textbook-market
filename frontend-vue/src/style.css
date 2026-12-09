@@ -267,3 +267,4 @@ button.link-plain { background: none; color: #8a1f2b; padding: 0; font-size: 13p
 .filters .range input { width: 110px; }
 .filters .total { margin-left: auto; font-size: 14px; }
 .pager { display: flex; justify-content: center; align-items: center; gap: 14px; margin: 24px 0; }
+.me-link { color: white; text-decoration: none; } .me-link:hover { text-decoration: underline; }

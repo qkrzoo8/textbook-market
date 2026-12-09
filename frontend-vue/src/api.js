@@ -52,6 +52,13 @@ async function authenticate(path, body) {
   setSession({ accessToken: data.accessToken, user: data.user });
   return data.user;
 }
+export async function rename(name) {
+  const user = await request("/me", { method: "PATCH", body: { name } });
+  setSession({ ...session, user });
+  return user;
+}
+export const changePassword = (currentPassword, newPassword) =>
+  request("/me/password", { method: "POST", body: { currentPassword, newPassword } });
 export const login = (email, password) => authenticate("/auth/login", { email, password });
 export const signup = (email, name, password) => authenticate("/auth/signup", { email, name, password });
 

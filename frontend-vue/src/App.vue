@@ -13,6 +13,7 @@ import CollegePicker from "./components/CollegePicker.vue";
 import NotificationBell from "./components/NotificationBell.vue";
 import NotificationList from "./components/NotificationList.vue";
 import MyFavorites from "./components/MyFavorites.vue";
+import AccountPage from "./components/AccountPage.vue";
 import SellerReviews from "./components/SellerReviews.vue";
 
 const user = ref(getSession().user);
@@ -32,10 +33,11 @@ const view = computed(() => {
   if (a === "my" && b === "favorites") return { name: "myFavorites" };
   if (a === "admin") return { name: "admin" };
   if (a === "notifications") return { name: "notifications" };
+  if (a === "me") return { name: "account" };
   if (a === "users" && b) return { name: "seller", id: Number(b) };
   return { name: "home" };
 });
-const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications"].includes(view.value.name));
+const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications", "account"].includes(view.value.name));
 
 function logout() {
   clearSession();
@@ -61,7 +63,7 @@ function logout() {
       <div class="who">
         <template v-if="user">
           <NotificationBell :key="user.id" />
-          <span>{{ user.name }}<em v-if="user.role === 'ADMIN'"> · 관리자</em></span>
+          <a href="#/me" class="me-link">{{ user.name }}<em v-if="user.role === 'ADMIN'"> · 관리자</em></a>
           <button class="secondary small" @click="logout">로그아웃</button>
         </template>
         <a v-else href="#/login" class="button small">로그인 / 회원가입</a>
@@ -87,6 +89,7 @@ function logout() {
       <ListingForm v-else-if="view.name === 'form'" :id="view.id" :key="view.id || 'new'" />
       <SellerReviews v-else-if="view.name === 'seller'" :id="view.id" :key="view.id" />
       <NotificationList v-else-if="view.name === 'notifications'" />
+      <AccountPage v-else-if="view.name === 'account'" :key="user.id" />
       <MyFavorites v-else-if="view.name === 'myFavorites'" />
       <MyListings v-else-if="view.name === 'myListings'" />
       <MyRequests v-else-if="view.name === 'myRequests'" />
