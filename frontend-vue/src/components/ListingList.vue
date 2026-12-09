@@ -10,6 +10,8 @@ const items = ref([]);
 const colleges = ref([]);
 const q = ref(ui.route.query.get("q") || "");
 const status = ref("");
+const course = ref(ui.route.query.get("course") || "");
+const courseChips = ref([]);
 const loaded = ref(false);
 
 const collegeInfo = computed(() => colleges.value.find((c) => c.code === props.college));
@@ -22,13 +24,23 @@ const load = () =>
       status: status.value,
       college: props.college,
       category: props.category,
+      course: course.value,
     });
     loaded.value = true;
   });
 onMounted(async () => {
-  if (props.college) colleges.value = await api.colleges().catch(() => []);
+  if (props.college) {
+    colleges.value = await api.colleges().catch(() => []);
+    // 판매중 교재가 있는 과목만 바로가기 칩으로
+    const list = await api.courses({ college: props.college, category: props.category }).catch(() => []);
+    courseChips.value = list.filter((c) => c.onSale > 0);
+  }
   load();
 });
+const pickCourse = (name) => {
+  course.value = course.value === name ? "" : name;
+  load();
+};
 const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
 </script>
 
@@ -47,6 +59,18 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
         @click="tab(k)"
       >
         {{ label }}<small v-if="collegeInfo"> {{ collegeInfo.byCategory[k] }}</small>
+      </button>
+    </div>
+    <div v-if="courseChips.length" class="chips" aria-label="과목 바로가기">
+      <button
+        v-for="c in courseChips"
+        :key="c.id"
+        type="button"
+        :class="['chip-btn', { on: course === c.name }]"
+        :aria-pressed="course === c.name"
+        @click="pickCourse(c.name)"
+      >
+        {{ c.name }} <small>{{ c.onSale }}</small>
       </button>
     </div>
     <form class="search" role="search" @submit.prevent="load">

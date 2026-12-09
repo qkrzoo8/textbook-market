@@ -245,3 +245,7 @@ button.link-plain { background: none; color: #8a1f2b; padding: 0; font-size: 13p
 .college .count { font-size: 14px; color: #2455ad; font-weight: 600; }
 .chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 4px; background: #eef2fa; color: #2455ad; margin-right: 4px; }
 .tab small { color: inherit; opacity: 0.75; margin-left: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.chip-btn { background: white; color: #27416c; border: 1px solid #c9d4e6; padding: 5px 10px; border-radius: 99px; font-size: 13px; }
+.chip-btn.on { background: #27416c; color: white; border-color: #27416c; }
+.chip-btn small { opacity: 0.7; }
