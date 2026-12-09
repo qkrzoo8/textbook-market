@@ -3,6 +3,7 @@
 import { ApiError } from "./errors.js";
 import { transaction, now } from "./db.js";
 import { failpoint } from "./failpoints.js";
+import { createNotifications } from "./notifications.js";
 
 export const LISTING_STATUS = ["ON_SALE", "RESERVED", "SOLD", "WITHDRAWN"];
 export const REQUEST_STATUS = ["PENDING", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED"];
@@ -21,6 +22,10 @@ const LISTING_SELECT = `SELECT l.*, u.name AS seller_name, c.code AS college_cod
 export const CATEGORIES = ["GENERAL", "MAJOR", "ELECTIVE"];
 
 export function createMarket(db) {
+  const notes = createNotifications(db);
+  const pendingBuyers = db.prepare(
+    "SELECT buyer_id FROM purchase_requests WHERE listing_id = ? AND status = 'PENDING' AND id <> ?",
+  );
   const q = {
     listing: db.prepare(
       `${LISTING_SELECT} WHERE l.id = ?`,
@@ -306,7 +311,9 @@ export function createMarket(db) {
       return transaction(db, () => {
         const t = now();
         mustChange(q.setListingStatus.run("WITHDRAWN", t, id, "ON_SALE"), "이미 상태가 바뀌었습니다.");
+        const waiting = pendingBuyers.all(id, 0).map((r) => r.buyer_id);
         const rejected = Number(q.rejectAllPending.run(t, id).changes);
+        for (const b of waiting) notes.push(b, "REJECTED", id, `판매자가 「${row.title}」 판매를 중지했습니다.`);
         log(id, user.id, "WITHDRAW", rejected ? `대기중 요청 ${rejected}건 자동 거절` : "");
         return shapeListing(q.listing.get(id), user);
       });
@@ -338,6 +345,7 @@ export function createMarket(db) {
           throw e;
         }
         log(listingId, user.id, "REQUEST", "구매 요청");
+        notes.push(row.seller_id, "REQUEST", listingId, `${user.name}님이 「${row.title}」 구매를 요청했습니다.`);
         return shapeRequest(q.request.get(Number(r.lastInsertRowid)));
       });
     },
@@ -355,8 +363,11 @@ export function createMarket(db) {
         mustChange(q.setRequestStatus.run("ACCEPTED", t, requestId, "PENDING"), "대기중인 요청만 수락할 수 있습니다.");
         failpoint("accept.afterRequestUpdate");
         mustChange(q.setListingStatus.run("RESERVED", t, row.id, "ON_SALE"), "판매중인 교재만 예약할 수 있습니다.");
+        const others = pendingBuyers.all(row.id, requestId).map((r) => r.buyer_id);
         const rejected = Number(q.rejectOtherPending.run(t, row.id, requestId).changes);
         log(row.id, user.id, "ACCEPT", `${req.buyer_name}님 요청 수락${rejected ? `, 다른 요청 ${rejected}건 자동 거절` : ""}`);
+        notes.push(req.buyer_id, "ACCEPTED", row.id, `「${row.title}」 구매 요청이 수락되어 예약되었습니다. 직거래 약속을 잡으세요.`);
+        for (const b of others) notes.push(b, "REJECTED", row.id, `「${row.title}」이(가) 다른 구매자와 예약되어 요청이 마감되었습니다.`);
         return { listing: shapeListing(q.listing.get(row.id), user), request: shapeRequest(q.request.get(requestId)) };
       });
     },
@@ -370,6 +381,7 @@ export function createMarket(db) {
       return transaction(db, () => {
         mustChange(q.setRequestStatus.run("REJECTED", now(), requestId, "PENDING"), "대기중인 요청만 거절할 수 있습니다.");
         log(row.id, user.id, "REJECT", `${req.buyer_name}님 요청 거절`);
+        notes.push(req.buyer_id, "REJECTED", row.id, `「${row.title}」 구매 요청이 거절되었습니다.`);
         return shapeRequest(q.request.get(requestId));
       });
     },
@@ -379,14 +391,17 @@ export function createMarket(db) {
       const req = loadRequest(requestId);
       if (req.buyer_id !== user.id) throw forbidden("본인의 구매 요청만 취소할 수 있습니다.");
       if (!["PENDING", "ACCEPTED"].includes(req.status)) throw invalidState("이미 끝난 요청은 취소할 수 없습니다.");
+      const listing = q.listing.get(req.listing_id);
       return transaction(db, () => {
         const t = now();
         mustChange(q.setRequestStatus.run("CANCELED", t, requestId, req.status), "이미 상태가 바뀐 요청입니다.");
         if (req.status === "ACCEPTED") {
           mustChange(q.setListingStatus.run("ON_SALE", t, req.listing_id, "RESERVED"), "교재 상태가 올바르지 않습니다.");
           log(req.listing_id, user.id, "CANCEL", "구매자가 예약을 취소하여 다시 판매중");
+          notes.push(listing.seller_id, "CANCELED", req.listing_id, `${user.name}님이 「${listing.title}」 예약을 취소했습니다. 다시 판매중입니다.`);
         } else {
           log(req.listing_id, user.id, "CANCEL", "구매자가 요청을 취소");
+          notes.push(listing.seller_id, "CANCELED", req.listing_id, `${user.name}님이 「${listing.title}」 구매 요청을 취소했습니다.`);
         }
         return shapeRequest(q.request.get(requestId));
       });
@@ -403,6 +418,7 @@ export function createMarket(db) {
         if (acc) mustChange(q.setRequestStatus.run("REJECTED", t, acc.id, "ACCEPTED"), "예약 요청 상태가 올바르지 않습니다.");
         mustChange(q.setListingStatus.run("ON_SALE", t, id, "RESERVED"), "예약중인 교재만 예약 해제할 수 있습니다.");
         log(id, user.id, "RELEASE", "판매자가 예약을 해제하여 다시 판매중");
+        if (acc) notes.push(acc.buyer_id, "RELEASED", id, `판매자가 「${row.title}」 예약을 해제했습니다.`);
         return shapeListing(q.listing.get(id), user);
       });
     },
@@ -420,6 +436,7 @@ export function createMarket(db) {
         failpoint("complete.afterRequestUpdate");
         mustChange(q.setListingStatus.run("SOLD", t, id, "RESERVED"), "예약중인 교재만 거래 완료할 수 있습니다.");
         log(id, user.id, "COMPLETE", "거래 완료");
+        notes.push(acc.buyer_id, "COMPLETED", id, `「${row.title}」 거래가 완료되었습니다. 판매자 후기를 남겨 주세요.`);
         return shapeListing(q.listing.get(id), user);
       });
     },
