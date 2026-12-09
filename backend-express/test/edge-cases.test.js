@@ -96,3 +96,13 @@ test("권한: 판매자가 아니면 예약 해제·판매 중지·삭제 모두
   }
   assert.equal((await t.call("GET", `/listings/${l.id}`)).body.status, "RESERVED");
 });
+
+test("예약중인 교재는 판매 중지할 수 없다 (409, 먼저 예약 해제)", async () => {
+  const l = await t.createListing(seller.token, { title: "예약 중 판매 중지" });
+  const req = await t.requestBuy(buyer.token, l.id);
+  await t.call("POST", `/requests/${req.body.id}/accept`, { token: seller.token });
+  const r = await t.call("POST", `/listings/${l.id}/withdraw`, { token: seller.token });
+  assert.equal(r.status, 409);
+  assert.equal((await t.call("GET", `/listings/${l.id}`)).body.status, "RESERVED");
+  assert.equal(t.count("SELECT COUNT(*) n FROM purchase_requests WHERE id=? AND status='ACCEPTED'", req.body.id), 1);
+});
