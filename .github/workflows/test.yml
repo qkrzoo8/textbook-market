@@ -1,0 +1,26 @@
+# 푸시·PR 마다 백엔드 테스트와 프런트 빌드를 자동 실행
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: |
+            backend-express/package-lock.json
+            frontend-vue/package-lock.json
+      - run: npm run install:all
+      - run: npm test
+      - run: npm run build
