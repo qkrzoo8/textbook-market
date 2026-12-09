@@ -278,3 +278,8 @@ button.link-plain { background: none; color: #8a1f2b; padding: 0; font-size: 13p
 .skip { position: absolute; left: -999px; top: 8px; background: white; color: #17233a; padding: 8px 12px; border-radius: 6px; z-index: 10; }
 .skip:focus { left: 8px; }
 main:focus { outline: none; }
+/* 키보드 사용자를 위한 포커스 표시 */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .item:focus-visible {
+  outline: 3px solid #f0a020;
+  outline-offset: 2px;
+}
