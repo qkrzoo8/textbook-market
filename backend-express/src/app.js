@@ -11,6 +11,7 @@ import { createCourses } from "./courses.js";
 import { createNotifications } from "./notifications.js";
 import { createFavorites } from "./favorites.js";
 import { createLoginThrottle } from "./throttle.js";
+import { createAdmin } from "./admin.js";
 import { parseBody, idParam } from "./validate.js";
 
 const LISTING_SPEC = {
@@ -36,6 +37,7 @@ export function createApp({ db, jwtSecret, tokenTtl, clock } = {}) {
   const notifications = createNotifications(db);
   const favorites = createFavorites(db);
   const throttle = createLoginThrottle(db, { clock });
+  const admin = createAdmin(db);
 
   const app = express();
   app.disable("x-powered-by");
@@ -246,6 +248,25 @@ export function createApp({ db, jwtSecret, tokenTtl, clock } = {}) {
       reason: { type: "string", max: 200, default: "", label: "사유" },
     });
     res.json(market.setHidden(idParam(req.params.id), input, user));
+  });
+
+  const adminUser = (req) => {
+    const user = auth.currentUser(req);
+    auth.requireAdmin(user);
+    return user;
+  };
+  api.get("/admin/users", (req, res) => {
+    adminUser(req);
+    res.json(admin.users({ q: typeof req.query.q === "string" ? req.query.q.trim().slice(0, 50) : "" }));
+  });
+  api.patch("/admin/users/:id/suspension", (req, res) => {
+    const me = adminUser(req);
+    const input = parseBody(req.body, { suspended: { type: "bool", required: true, label: "정지 여부" } });
+    res.json(admin.setSuspended(idParam(req.params.id), input.suspended, me));
+  });
+  api.get("/admin/stats", (req, res) => {
+    adminUser(req);
+    res.json(admin.stats());
   });
 
   api.get("/admin/reports", (req, res) => {
