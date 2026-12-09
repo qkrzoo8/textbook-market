@@ -125,7 +125,7 @@ export function createMarket(db) {
 
   return {
     // ---------- 조회 ----------
-    listListings({ q: keyword = "", status = "", college = "", category = "", includeHidden = false } = {}, viewer) {
+    listListings({ q: keyword = "", status = "", college = "", category = "", course = "", includeHidden = false } = {}, viewer) {
       const where = [];
       const args = [];
       if (!(includeHidden && viewer?.role === "ADMIN")) where.push("l.hidden = 0");
@@ -140,6 +140,10 @@ export function createMarket(db) {
       if (category) {
         where.push("l.category = ?");
         args.push(category);
+      }
+      if (course) {
+        where.push("l.course = ?");
+        args.push(course);
       }
       if (keyword) {
         where.push("(l.title LIKE ? OR l.course LIKE ? OR l.author LIKE ?)");

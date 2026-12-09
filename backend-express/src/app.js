@@ -72,7 +72,8 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
     const college = typeof req.query.college === "string" ? req.query.college : "";
     const category = typeof req.query.category === "string" ? req.query.category : "";
     if (category && !CATEGORIES.includes(category)) throw new ApiError(400, "BAD_INPUT", "category 값이 올바르지 않습니다.");
-    res.json(market.listListings({ q, status, college, category, includeHidden: req.query.includeHidden === "1" }, viewer));
+    const course = typeof req.query.course === "string" ? req.query.course.trim().slice(0, 60) : "";
+    res.json(market.listListings({ q, status, college, category, course, includeHidden: req.query.includeHidden === "1" }, viewer));
   });
 
   api.get("/colleges", (_, res) => res.json(market.colleges()));
