@@ -186,6 +186,7 @@ const MIGRATIONS = [
   ["listings", "college_id", "INTEGER REFERENCES colleges(id)"],
   ["listings", "category", "TEXT CHECK (category IN ('GENERAL','MAJOR','ELECTIVE'))"],
   ["listings", "department", "TEXT NOT NULL DEFAULT ''"],
+  ["users", "suspended", "INTEGER NOT NULL DEFAULT 0"],
 ];
 function migrate(db) {
   for (const [table, column, type] of MIGRATIONS) {

@@ -68,6 +68,7 @@ export function createApp({ db, jwtSecret, tokenTtl, clock } = {}) {
       throw new ApiError(401, "INVALID_CREDENTIALS", "이메일 또는 비밀번호를 확인하세요.");
     }
     throttle.succeed(email);
+    if (user.suspended) throw new ApiError(403, "ACCOUNT_SUSPENDED", "이용이 정지된 계정입니다. 관리자에게 문의하세요.");
     res.json({ accessToken: auth.issueToken(user), expiresIn: auth.ttl, user });
   });
 

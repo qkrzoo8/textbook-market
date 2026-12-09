@@ -31,6 +31,8 @@ export function createAuth({ users, secretHex = process.env.JWT_SECRET ?? "", tt
       throw new ApiError(401, "INVALID_TOKEN", "토큰 정보가 올바르지 않습니다.");
     const user = users.findPublic(Number(payload.sub));
     if (!user) throw new ApiError(401, "INVALID_TOKEN", "존재하지 않는 사용자입니다.");
+    // 정지된 계정은 토큰이 남아 있어도 아무 작업도 할 수 없다
+    if (user.suspended) throw new ApiError(403, "ACCOUNT_SUSPENDED", "이용이 정지된 계정입니다. 관리자에게 문의하세요.");
     return user;
   }
 

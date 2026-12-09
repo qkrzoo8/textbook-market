@@ -11,7 +11,7 @@ const DUMMY_SALT = randomBytes(16);
 const DUMMY_HASH = hashPassword("dummy-password", DUMMY_SALT);
 
 export function toPublic(row) {
-  return row ? { id: row.id, name: row.name, email: row.email, role: row.role } : null;
+  return row ? { id: row.id, name: row.name, email: row.email, role: row.role, suspended: Boolean(row.suspended) } : null;
 }
 
 export function createUserRepo(db) {
