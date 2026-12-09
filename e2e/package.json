@@ -1,0 +1,12 @@
+{
+  "name": "textbook-market-e2e",
+  "private": true,
+  "type": "module",
+  "description": "실제 브라우저로 핵심 흐름을 확인하는 화면 테스트",
+  "scripts": {
+    "flow": "node flow.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}
