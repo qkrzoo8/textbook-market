@@ -35,7 +35,8 @@ export async function request(path, { method = "GET", body, headers = {} } = {})
   }
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401 && session.accessToken) clearSession();
+    // 토큰 만료·무효, 또는 계정 정지면 이 탭의 로그인 상태를 해제한다
+    if ((response.status === 401 || data?.code === "ACCOUNT_SUSPENDED") && session.accessToken) clearSession();
     const error = new Error(data?.message || `요청이 실패했습니다 (HTTP ${response.status})`);
     error.status = response.status;
     error.code = data?.code;
