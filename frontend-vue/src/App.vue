@@ -66,6 +66,7 @@ function logout() {
 
 <template>
   <a class="skip" href="#main" @click.prevent="focusMain">본문으로 건너뛰기</a>
+  <div v-if="ui.busy" class="busy-bar" role="progressbar" aria-label="처리 중"></div>
   <header class="topbar">
     <div class="inner">
       <a class="brand" href="#/">📚 책다리 <small>중고 교재 거래</small></a>
