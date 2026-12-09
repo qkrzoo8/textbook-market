@@ -12,6 +12,7 @@ import AdminPanel from "./components/AdminPanel.vue";
 import CollegePicker from "./components/CollegePicker.vue";
 import NotificationBell from "./components/NotificationBell.vue";
 import NotificationList from "./components/NotificationList.vue";
+import MyFavorites from "./components/MyFavorites.vue";
 import SellerReviews from "./components/SellerReviews.vue";
 
 const user = ref(getSession().user);
@@ -28,12 +29,13 @@ const view = computed(() => {
   if (a === "listings" && b) return { name: "detail", id: Number(b) };
   if (a === "my" && b === "listings") return { name: "myListings" };
   if (a === "my" && b === "requests") return { name: "myRequests" };
+  if (a === "my" && b === "favorites") return { name: "myFavorites" };
   if (a === "admin") return { name: "admin" };
   if (a === "notifications") return { name: "notifications" };
   if (a === "users" && b) return { name: "seller", id: Number(b) };
   return { name: "home" };
 });
-const needsLogin = computed(() => ["form", "myListings", "myRequests", "admin", "notifications"].includes(view.value.name));
+const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications"].includes(view.value.name));
 
 function logout() {
   clearSession();
@@ -52,6 +54,7 @@ function logout() {
           <a href="#/sell" :class="{ on: view.name === 'form' }">판매 등록</a>
           <a href="#/my/listings" :class="{ on: view.name === 'myListings' }">내 판매</a>
           <a href="#/my/requests" :class="{ on: view.name === 'myRequests' }">내 구매 요청</a>
+          <a href="#/my/favorites" :class="{ on: view.name === 'myFavorites' }">찜</a>
           <a v-if="user.role === 'ADMIN'" href="#/admin" :class="{ on: view.name === 'admin' }">관리자</a>
         </template>
       </nav>
@@ -84,6 +87,7 @@ function logout() {
       <ListingForm v-else-if="view.name === 'form'" :id="view.id" :key="view.id || 'new'" />
       <SellerReviews v-else-if="view.name === 'seller'" :id="view.id" :key="view.id" />
       <NotificationList v-else-if="view.name === 'notifications'" />
+      <MyFavorites v-else-if="view.name === 'myFavorites'" />
       <MyListings v-else-if="view.name === 'myListings'" />
       <MyRequests v-else-if="view.name === 'myRequests'" />
       <AdminPanel v-else-if="view.name === 'admin' && user?.role === 'ADMIN'" />
