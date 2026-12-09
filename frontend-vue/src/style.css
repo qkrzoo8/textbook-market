@@ -283,3 +283,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   outline: 3px solid #f0a020;
   outline-offset: 2px;
 }
+@media (max-width: 760px) {
+  .topbar .inner { padding: 10px 16px; gap: 10px; }
+  .topbar nav { order: 3; flex-basis: 100%; overflow-x: auto; flex-wrap: nowrap; }
+  .topbar nav a { white-space: nowrap; }
+  .who { margin-left: auto; }
+  .filters .total { margin-left: 0; flex-basis: 100%; }
+  .colleges { grid-template-columns: repeat(2, 1fr); }
+  .hero h1 { font-size: 26px; }
+}
