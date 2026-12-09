@@ -75,6 +75,7 @@ npm start
 | `DB_FILE` | SQLite 파일 경로 | `data/market.sqlite` |
 | `HOST` / `PORT` | 서버 주소. 배포 시 `HOST=0.0.0.0` | `127.0.0.1` / `8000` |
 | `SEED_PASSWORD` | `npm run seed`로 만드는 시연 계정의 공통 비밀번호 | - |
+| `ACCESS_LOG` | 요청 기록 출력 (`0`이면 끔) | `1` |
 | `STATIC_DIR` | 빌드된 화면 위치 (보통 변경 불필요) | `../../frontend-vue/dist` |
 
 ## 단과대학·과목 데이터
