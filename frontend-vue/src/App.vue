@@ -39,6 +39,8 @@ const view = computed(() => {
 });
 const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications", "account"].includes(view.value.name));
 
+const mainEl = ref(null);
+const focusMain = () => mainEl.value?.focus();
 function logout() {
   clearSession();
   notify("로그아웃했습니다.");
@@ -47,6 +49,7 @@ function logout() {
 </script>
 
 <template>
+  <a class="skip" href="#main" @click.prevent="focusMain">본문으로 건너뛰기</a>
   <header class="topbar">
     <div class="inner">
       <a class="brand" href="#/">📚 책다리 <small>중고 교재 거래</small></a>
@@ -71,8 +74,8 @@ function logout() {
     </div>
   </header>
 
-  <main>
-    <div v-if="ui.message" role="status" :class="['message', ui.kind]">
+  <main id="main" tabindex="-1" ref="mainEl">
+    <div v-if="ui.message" :role="ui.kind === 'error' ? 'alert' : 'status'" :class="['message', ui.kind]">
       {{ ui.message }} <button class="link" @click="ui.message = ''" aria-label="닫기">✕</button>
     </div>
 
