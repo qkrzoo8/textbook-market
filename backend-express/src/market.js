@@ -157,6 +157,28 @@ export function createMarket(db) {
       return rows.map((r) => shapeListing(r, viewer));
     },
 
+    // 단과대학별 판매중 교재 수 (구분별 포함). 목록 첫 화면의 단과대학 카드에 쓴다.
+    colleges() {
+      const rows = db
+        .prepare(
+          `SELECT c.code, c.name,
+                  COUNT(l.id) AS on_sale,
+                  SUM(l.category = 'GENERAL') AS general,
+                  SUM(l.category = 'MAJOR') AS major,
+                  SUM(l.category = 'ELECTIVE') AS elective
+             FROM colleges c
+             LEFT JOIN listings l ON l.college_id = c.id AND l.status = 'ON_SALE' AND l.hidden = 0
+            GROUP BY c.id ORDER BY c.sort_order, c.id`,
+        )
+        .all();
+      return rows.map((r) => ({
+        code: r.code,
+        name: r.name,
+        onSale: r.on_sale,
+        byCategory: { GENERAL: r.general ?? 0, MAJOR: r.major ?? 0, ELECTIVE: r.elective ?? 0 },
+      }));
+    },
+
     myListings(user) {
       return db
         .prepare(

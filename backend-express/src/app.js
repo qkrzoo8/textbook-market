@@ -73,6 +73,8 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
     res.json(market.listListings({ q, status, college, category, includeHidden: req.query.includeHidden === "1" }, viewer));
   });
 
+  api.get("/colleges", (_, res) => res.json(market.colleges()));
+
   api.get("/listings/:id", (req, res) => res.json(market.getListing(idParam(req.params.id), auth.optionalUser(req))));
   api.get("/listings/:id/events", (req, res) =>
     res.json(market.events(idParam(req.params.id), auth.optionalUser(req))),
