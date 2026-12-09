@@ -1,75 +1,105 @@
-// TODO FE-01~04: 공통 API 명세와 구현 체크리스트를 보고 완성하세요.
-let session = { accessToken: "", user: null };
+// API 호출 공통 모듈. 과제 2의 request()/Bearer 헤더/401 처리 구조를 그대로 쓰고,
+// 토큰을 sessionStorage 에 두어 새로고침해도 로그인이 유지되게 바꿨다(탭을 닫으면 해제).
+const KEY = "textbook-market-session";
+let session = JSON.parse(sessionStorage.getItem(KEY) || "null") || { accessToken: "", user: null };
+const listeners = new Set();
+
 export const getSession = () => session;
-export function clearSession() {
-  session = { accessToken: "", user: null };
+export const onSessionChange = (fn) => listeners.add(fn);
+function setSession(next) {
+  session = next;
+  if (next.accessToken) sessionStorage.setItem(KEY, JSON.stringify(next));
+  else sessionStorage.removeItem(KEY);
+  listeners.forEach((fn) => fn(session));
 }
-function authorizationHeaders() {
-  const token = session.accessToken;
+export const clearSession = () => setSession({ accessToken: "", user: null });
 
-  if (!token) {
-    return {};
+// 폼 제출 한 번마다 하나의 키. 같은 키로 재전송되면 서버가 처음 결과만 돌려준다.
+export const newIdempotencyKey = () =>
+  crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+
+export async function request(path, { method = "GET", body, headers = {} } = {}) {
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: {
+        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(session.accessToken && { Authorization: `Bearer ${session.accessToken}` }),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw Object.assign(new Error("서버에 연결할 수 없습니다. 네트워크를 확인하세요."), { status: 0 });
   }
-
-  return {
-    Authorization: `Bearer ${token}`,
-  };
-}
-export async function request(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...authorizationHeaders(),
-      ...options.headers,
-    },
-  });
-  const data = response.status === 204 ? null : await response.json();
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
-    // 401: 인증 실패 시 로그인 상태 해제
-    if (response.status === 401) {
-      clearSession();
-    }
-
-    // 서버 오류 메시지와 코드를 화면에 전달
-    const error = new Error(
-      data?.message || data?.code || `HTTP ${response.status}`,
-    );
-
+    if (response.status === 401 && session.accessToken) clearSession();
+    const error = new Error(data?.message || `요청이 실패했습니다 (HTTP ${response.status})`);
     error.status = response.status;
     error.code = data?.code;
-
     throw error;
   }
   return data;
 }
-export async function login(email, password) {
-  const data = await request("/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ email, password }),
-  });
 
-  session = {
-    accessToken: data.accessToken,
-    user: data.user,
-  };
-
+async function authenticate(path, body) {
+  const data = await request(path, { method: "POST", body });
+  setSession({ accessToken: data.accessToken, user: data.user });
   return data.user;
 }
-export function canEdit(post) {
-  if (!post || !session.user) {
-    return false;
-  }
+export const login = (email, password) => authenticate("/auth/login", { email, password });
+export const signup = (email, name, password) => authenticate("/auth/signup", { email, name, password });
 
-  return session.user.id === post.authorId;
-}
-export const api = {
-  list: () => request("/posts"),
-  detail: (id) => request(`/posts/${id}`),
-  create: (input) =>
-    request("/posts", { method: "POST", body: JSON.stringify(input) }),
-  update: (id, input) =>
-    request(`/posts/${id}`, { method: "PUT", body: JSON.stringify(input) }),
-  remove: (id) => request(`/posts/${id}`, { method: "DELETE" }),
-  me: () => request("/me"),
+const qs = (o) => {
+  const p = new URLSearchParams(Object.entries(o).filter(([, v]) => v));
+  return p.toString() ? `?${p}` : "";
 };
+
+export const api = {
+  listings: (filter = {}) => request(`/listings${qs(filter)}`),
+  listing: (id) => request(`/listings/${id}`),
+  events: (id) => request(`/listings/${id}/events`),
+  requests: (id) => request(`/listings/${id}/requests`),
+  createListing: (input, key) => request("/listings", { method: "POST", body: input, headers: { "Idempotency-Key": key } }),
+  updateListing: (id, input) => request(`/listings/${id}`, { method: "PUT", body: input }),
+  deleteListing: (id) => request(`/listings/${id}`, { method: "DELETE" }),
+  withdraw: (id) => request(`/listings/${id}/withdraw`, { method: "POST" }),
+  release: (id) => request(`/listings/${id}/release`, { method: "POST" }),
+  complete: (id) => request(`/listings/${id}/complete`, { method: "POST" }),
+  requestBuy: (id, message, key) =>
+    request(`/listings/${id}/requests`, { method: "POST", body: { message }, headers: { "Idempotency-Key": key } }),
+  accept: (rid) => request(`/requests/${rid}/accept`, { method: "POST" }),
+  reject: (rid) => request(`/requests/${rid}/reject`, { method: "POST" }),
+  cancel: (rid) => request(`/requests/${rid}/cancel`, { method: "POST" }),
+  myListings: () => request("/me/listings"),
+  myRequests: () => request("/me/requests"),
+  setHidden: (id, hidden, reason) =>
+    request(`/admin/listings/${id}/visibility`, { method: "PATCH", body: { hidden, reason } }),
+};
+
+export const LISTING_LABEL = { ON_SALE: "판매중", RESERVED: "예약중", SOLD: "거래완료", WITHDRAWN: "판매중지" };
+export const REQUEST_LABEL = {
+  PENDING: "대기중",
+  ACCEPTED: "수락됨(예약)",
+  REJECTED: "거절됨",
+  CANCELED: "취소됨",
+  COMPLETED: "거래완료",
+};
+export const CONDITION_LABEL = { A: "상 · 거의 새것", B: "중 · 필기 조금", C: "하 · 필기·손상 많음" };
+export const ACTION_LABEL = {
+  CREATE: "판매 등록",
+  UPDATE: "정보 수정",
+  REQUEST: "구매 요청",
+  ACCEPT: "요청 수락(예약)",
+  REJECT: "요청 거절",
+  CANCEL: "요청 취소",
+  RELEASE: "예약 해제",
+  COMPLETE: "거래 완료",
+  WITHDRAW: "판매 중지",
+  HIDE: "관리자 숨김",
+  UNHIDE: "숨김 해제",
+};
+export const won = (n) => `${Number(n).toLocaleString("ko-KR")}원`;
+export const when = (iso) => new Date(iso).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });

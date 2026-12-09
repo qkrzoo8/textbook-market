@@ -1,187 +1,76 @@
 <script setup>
-import { ref, onMounted } from "vue";
-import { api, login, getSession, clearSession, canEdit } from "./api";
-const posts = ref([]),
-  selected = ref(null),
-  title = ref(""),
-  content = ref(""),
-  editing = ref(null);
-const email = ref("alice@class.test"),
-  password = ref("Classroom!2026"),
-  user = ref(null),
-  busy = ref(false),
-  message = ref("게시판을 불러오는 중입니다.");
-const refresh = async () => {
-  posts.value = await api.list();
-};
-async function run(action, success) {
-  busy.value = true;
-  try {
-    await action();
-    message.value = success;
-  } catch (e) {
-    message.value = e.message;
-  } finally {
-    user.value = getSession().user;
-    busy.value = false;
-  }
-}
-onMounted(() => run(refresh, "게시판이 준비되었습니다."));
-function reset() {
-  title.value = "";
-  content.value = "";
-  editing.value = null;
-}
-function save() {
-  // 로그인하지 않은 사용자의 글 작성 제한
-  if (!getSession().user) {
-    message.value = "게시글을 작성하려면 먼저 로그인해 주세요.";
-    return;
-  }
+import { ref, computed } from "vue";
+import { getSession, onSessionChange, clearSession } from "./api";
+import { ui, go, notify } from "./ui";
+import AuthPanel from "./components/AuthPanel.vue";
+import ListingList from "./components/ListingList.vue";
+import ListingDetail from "./components/ListingDetail.vue";
+import ListingForm from "./components/ListingForm.vue";
+import MyListings from "./components/MyListings.vue";
+import MyRequests from "./components/MyRequests.vue";
+import AdminPanel from "./components/AdminPanel.vue";
 
-  run(async () => {
-    const input = { title: title.value, content: content.value };
-    selected.value = editing.value
-      ? await api.update(editing.value, input)
-      : await api.create(input);
-    reset();
-    await refresh();
-  }, "게시글을 저장했습니다.");
-}
-function edit() {
-  editing.value = selected.value.id;
-  title.value = selected.value.title;
-  content.value = selected.value.content;
-}
-function remove() {
-  if (confirm("게시글을 삭제할까요?"))
-    run(async () => {
-      await api.remove(selected.value.id);
-      selected.value = null;
-      reset();
-      await refresh();
-    }, "게시글을 삭제했습니다.");
-}
+const user = ref(getSession().user);
+onSessionChange((s) => (user.value = s.user));
+
+const view = computed(() => {
+  const [a, b, c] = ui.route.parts;
+  if (!a) return { name: "list" };
+  if (a === "login") return { name: "login" };
+  if (a === "sell") return { name: "form" };
+  if (a === "listings" && b && c === "edit") return { name: "form", id: Number(b) };
+  if (a === "listings" && b) return { name: "detail", id: Number(b) };
+  if (a === "my" && b === "listings") return { name: "myListings" };
+  if (a === "my" && b === "requests") return { name: "myRequests" };
+  if (a === "admin") return { name: "admin" };
+  return { name: "list" };
+});
+const needsLogin = computed(() => ["form", "myListings", "myRequests", "admin"].includes(view.value.name));
+
 function logout() {
   clearSession();
-  user.value = null;
-  message.value = "이 탭의 로그인 상태를 해제했습니다.";
-}
-function me() {
-  run(async () => {
-    const u = await api.me();
-    alert(`${u.name} (${u.email})`);
-  }, "내 정보 조회를 완료했습니다.");
+  notify("로그아웃했습니다.");
+  go("/");
 }
 </script>
+
 <template>
-  <main>
-    <header>
-      <span class="eyebrow">WEB SERVICE DESIGN · JWT BOARD</span>
-<h1>우리의 기록</h1>
-<p class="muted">
-  자유롭게 기록을 공유하고, 나만의 게시글을 관리하는 공간입니다.
-</p>
-    </header>
-    <p class="banner">
-  누구나 게시글을 읽을 수 있습니다.
-  로그인한 사용자는 글을 작성할 수 있으며,
-  수정과 삭제는 작성자 본인만 가능합니다.
-</p>
-    <div role="status" class="message">{{ message }}</div>
-    <div class="grid">
-      <aside>
-        <section class="card">
-          <h2>로그인</h2>
-          <p>{{ user ? `${user.name}님 로그인 중` : "로그아웃 상태" }}</p>
-          <form
-            @submit.prevent="
-              run(() => login(email, password), '로그인했습니다.')
-            "
-          >
-            <label>이메일<input type="email" v-model="email" required /></label
-            ><label
-              >비밀번호<input type="password" v-model="password" required
-            /></label>
-            <div class="actions">
-              <button :disabled="busy">로그인</button
-              ><button type="button" class="secondary" @click="logout">
-                로그아웃
-              </button>
-            </div>
-          </form>
-          <p>
-            <small
-              >테스트 계정: alice@class.test / bob@class.test<br />공통
-              비밀번호: Classroom!2026</small
-            >
-          </p>
-          <button class="secondary" :disabled="busy" @click="me">
-            내 정보 조회
-          </button>
-        </section>
-        <section class="card">
-          <h2>{{ editing ? "게시글 수정" : "새 글 작성" }}</h2>
-          <form @submit.prevent="save">
-            <label>제목<input maxlength="100" v-model="title" required /></label
-            ><label
-              >내용<textarea maxlength="5000" v-model="content" required />
-            </label>
-            <div class="actions">
-              <button :disabled="busy">
-                {{ editing ? "수정 저장" : "등록" }}</button
-              ><button type="button" class="secondary" @click="reset">
-                입력 초기화
-              </button>
-            </div>
-          </form>
-        </section>
-      </aside>
-      <div>
-        <section class="card">
-          <h2>
-            게시글 목록 <small>{{ posts.length }}개</small>
-          </h2>
-          <p v-if="!posts.length">첫 번째 기록을 남겨 보세요.</p>
-          <article class="post" v-for="p in posts" :key="p.id">
-            <button
-              class="post-title"
-              :disabled="busy"
-              @click="
-                run(
-                  async () => (selected = await api.detail(p.id)),
-                  '게시글을 불러왔습니다.',
-                )
-              "
-            >
-              {{ p.title }}
-            </button>
-            <p>
-              <small
-                >{{ p.authorName }} ·
-                {{ new Date(p.createdAt).toLocaleString() }}</small
-              >
-            </p>
-          </article>
-        </section>
-        <section class="card">
-          <h2>게시글 상세</h2>
-          <template v-if="selected"
-            ><h3>{{ selected.title }}</h3>
-            <p class="content">{{ selected.content }}</p>
-            <p>
-              <small>작성자 {{ selected.authorName }}</small>
-            </p>
-            <div class="actions" v-if="canEdit(selected)">
-              <button class="secondary" @click="edit">수정</button
-              ><button class="danger" :disabled="busy" @click="remove">
-                삭제
-              </button>
-            </div></template
-          >
-          <p class="muted" v-else>목록에서 제목을 선택하세요.</p>
-        </section>
+  <header class="topbar">
+    <div class="inner">
+      <a class="brand" href="#/">📚 책다리 <small>중고 교재 거래</small></a>
+      <nav>
+        <a href="#/" :class="{ on: view.name === 'list' }">교재 찾기</a>
+        <template v-if="user">
+          <a href="#/sell" :class="{ on: view.name === 'form' }">판매 등록</a>
+          <a href="#/my/listings" :class="{ on: view.name === 'myListings' }">내 판매</a>
+          <a href="#/my/requests" :class="{ on: view.name === 'myRequests' }">내 구매 요청</a>
+          <a v-if="user.role === 'ADMIN'" href="#/admin" :class="{ on: view.name === 'admin' }">관리자</a>
+        </template>
+      </nav>
+      <div class="who">
+        <template v-if="user">
+          <span>{{ user.name }}<em v-if="user.role === 'ADMIN'"> · 관리자</em></span>
+          <button class="secondary small" @click="logout">로그아웃</button>
+        </template>
+        <a v-else href="#/login" class="button small">로그인 / 회원가입</a>
       </div>
     </div>
+  </header>
+
+  <main>
+    <div v-if="ui.message" role="status" :class="['message', ui.kind]">
+      {{ ui.message }} <button class="link" @click="ui.message = ''" aria-label="닫기">✕</button>
+    </div>
+
+    <AuthPanel v-if="view.name === 'login' || (needsLogin && !user)" />
+    <template v-else>
+      <ListingList v-if="view.name === 'list'" />
+      <ListingDetail v-else-if="view.name === 'detail'" :id="view.id" :key="view.id" />
+      <ListingForm v-else-if="view.name === 'form'" :id="view.id" :key="view.id || 'new'" />
+      <MyListings v-else-if="view.name === 'myListings'" />
+      <MyRequests v-else-if="view.name === 'myRequests'" />
+      <AdminPanel v-else-if="view.name === 'admin' && user?.role === 'ADMIN'" />
+      <p v-else class="card">관리자만 볼 수 있는 화면입니다.</p>
+    </template>
   </main>
 </template>

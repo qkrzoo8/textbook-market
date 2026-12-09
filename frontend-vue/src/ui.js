@@ -1,0 +1,33 @@
+// 화면 공통 상태: 알림 메시지, 처리 중 여부, 간단한 해시 라우팅
+import { reactive } from "vue";
+
+export const ui = reactive({ message: "", kind: "info", busy: false, route: parse() });
+
+function parse() {
+  const path = location.hash.replace(/^#/, "") || "/";
+  return { path, parts: path.split("/").filter(Boolean) };
+}
+window.addEventListener("hashchange", () => (ui.route = parse()));
+export const go = (path) => (location.hash = path);
+
+export function notify(message, kind = "info") {
+  ui.message = message;
+  ui.kind = kind;
+}
+
+// 버튼 연타 방지: 처리 중이면 새 작업을 받지 않고, 실패 이유를 화면에 보여준다
+export async function run(action, success) {
+  if (ui.busy) return false;
+  ui.busy = true;
+  try {
+    await action();
+    if (success) notify(success, "ok");
+    return true;
+  } catch (e) {
+    notify(e.message, "error");
+    if (e.status === 401) go("/login");
+    return false;
+  } finally {
+    ui.busy = false;
+  }
+}

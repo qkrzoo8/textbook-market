@@ -204,7 +204,7 @@ export function createMarket(db) {
           )
           .run(user.id, input.title, input.author, input.course, input.condition, input.price, input.description, t, t);
         const id = Number(r.lastInsertRowid);
-        log(id, user.id, "CREATE", `${input.price}원에 판매 등록`);
+        log(id, user.id, "CREATE", `${input.price.toLocaleString("ko-KR")}원에 판매 등록`);
         return shapeListing(q.listing.get(id), user);
       });
     },
@@ -222,7 +222,7 @@ export function createMarket(db) {
           )
           .run(input.title, input.author, input.course, input.condition, input.price, input.description, now(), id);
         mustChange(r, "판매중인 교재만 수정할 수 있습니다.");
-        if (row.price !== input.price) log(id, user.id, "UPDATE", `가격 ${row.price}원 → ${input.price}원`);
+        if (row.price !== input.price) log(id, user.id, "UPDATE", `가격 ${row.price.toLocaleString("ko-KR")}원 → ${input.price.toLocaleString("ko-KR")}원`);
         else log(id, user.id, "UPDATE", "판매 정보 수정");
         return shapeListing(q.listing.get(id), user);
       });
