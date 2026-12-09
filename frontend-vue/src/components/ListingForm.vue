@@ -1,6 +1,6 @@
 <script setup>
 import { reactive, ref, onMounted, watch } from "vue";
-import { api, newIdempotencyKey, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
+import { api, newIdempotencyKey, CONDITION_LABEL, CATEGORY_LABEL, won } from "../api";
 import { ui, run, go, fetchData } from "../ui";
 
 const props = defineProps({ id: { type: Number, default: undefined } });
@@ -109,9 +109,15 @@ function save() {
             <option v-for="(label, k) in CONDITION_LABEL" :key="k" :value="k">{{ label }}</option>
           </select>
         </label>
-        <label>가격(원) *<input type="number" v-model="form.price" required min="0" max="1000000" step="100" /></label>
+        <label
+          >가격(원) *<input type="number" v-model="form.price" required min="0" max="1000000" step="100" />
+          <small class="muted">{{ form.price === "" ? "" : Number(form.price) === 0 ? "무료 나눔" : won(Number(form.price)) }}</small>
+        </label>
       </div>
-      <label>설명<textarea v-model="form.description" maxlength="2000" placeholder="필기 여부, 거래 장소 등"></textarea></label>
+      <label
+        >설명<textarea v-model="form.description" maxlength="2000" placeholder="필기 여부, 거래 장소 등"></textarea>
+        <small class="muted counter">{{ form.description.length }} / 2000</small>
+      </label>
       <div class="actions">
         <button :disabled="ui.busy">{{ id ? "수정 저장" : "등록하기" }}</button>
         <a class="button secondary" :href="id ? `#/listings/${id}` : '#/'">취소</a>

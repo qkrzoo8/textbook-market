@@ -295,3 +295,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .busy-bar { position: fixed; top: 0; left: 0; height: 3px; width: 40%; background: #f0a020; z-index: 20; animation: busy 1s ease-in-out infinite; }
 @keyframes busy { from { left: -40%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .busy-bar { animation: none; width: 100%; } }
+
+.counter {
+  display: block;
+  text-align: right;
+}
