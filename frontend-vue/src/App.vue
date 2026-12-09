@@ -9,6 +9,7 @@ import ListingForm from "./components/ListingForm.vue";
 import MyListings from "./components/MyListings.vue";
 import MyRequests from "./components/MyRequests.vue";
 import AdminPanel from "./components/AdminPanel.vue";
+import CollegePicker from "./components/CollegePicker.vue";
 import SellerReviews from "./components/SellerReviews.vue";
 
 const user = ref(getSession().user);
@@ -16,7 +17,9 @@ onSessionChange((s) => (user.value = s.user));
 
 const view = computed(() => {
   const [a, b, c] = ui.route.parts;
-  if (!a) return { name: "list" };
+  if (!a) return { name: "home" };
+  if (a === "all") return { name: "list", category: b };
+  if (a === "c" && b) return { name: "list", college: b, category: c };
   if (a === "login") return { name: "login" };
   if (a === "sell") return { name: "form" };
   if (a === "listings" && b && c === "edit") return { name: "form", id: Number(b) };
@@ -25,7 +28,7 @@ const view = computed(() => {
   if (a === "my" && b === "requests") return { name: "myRequests" };
   if (a === "admin") return { name: "admin" };
   if (a === "users" && b) return { name: "seller", id: Number(b) };
-  return { name: "list" };
+  return { name: "home" };
 });
 const needsLogin = computed(() => ["form", "myListings", "myRequests", "admin"].includes(view.value.name));
 
@@ -41,7 +44,7 @@ function logout() {
     <div class="inner">
       <a class="brand" href="#/">📚 책다리 <small>중고 교재 거래</small></a>
       <nav>
-        <a href="#/" :class="{ on: view.name === 'list' }">교재 찾기</a>
+        <a href="#/" :class="{ on: view.name === 'home' || view.name === 'list' }">교재 찾기</a>
         <template v-if="user">
           <a href="#/sell" :class="{ on: view.name === 'form' }">판매 등록</a>
           <a href="#/my/listings" :class="{ on: view.name === 'myListings' }">내 판매</a>
@@ -66,7 +69,13 @@ function logout() {
 
     <AuthPanel v-if="view.name === 'login' || (needsLogin && !user)" />
     <template v-else>
-      <ListingList v-if="view.name === 'list'" />
+      <CollegePicker v-if="view.name === 'home'" />
+      <ListingList
+        v-else-if="view.name === 'list'"
+        :college="view.college"
+        :category="view.category"
+        :key="ui.route.path + ui.route.query"
+      />
       <ListingDetail v-else-if="view.name === 'detail'" :id="view.id" :key="view.id" />
       <ListingForm v-else-if="view.name === 'form'" :id="view.id" :key="view.id || 'new'" />
       <SellerReviews v-else-if="view.name === 'seller'" :id="view.id" :key="view.id" />

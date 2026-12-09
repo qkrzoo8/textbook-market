@@ -1,31 +1,57 @@
 <script setup>
-import { ref, onMounted } from "vue";
-import { api, won, CONDITION_LABEL, getSession } from "../api";
-import { run } from "../ui";
+// 교재 목록. 단과대학이 정해지면 교양/전공/일반선택 탭으로 나눠 보여준다.
+import { ref, computed, onMounted } from "vue";
+import { api, won, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
+import { ui, run, go } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 
+const props = defineProps({ college: String, category: String });
 const items = ref([]);
-const q = ref("");
+const colleges = ref([]);
+const q = ref(ui.route.query.get("q") || "");
 const status = ref("");
 const loaded = ref(false);
+
+const collegeInfo = computed(() => colleges.value.find((c) => c.code === props.college));
+const base = computed(() => (props.college ? `/c/${props.college}` : "/all"));
+
 const load = () =>
   run(async () => {
-    items.value = await api.listings({ q: q.value.trim(), status: status.value });
+    items.value = await api.listings({
+      q: q.value.trim(),
+      status: status.value,
+      college: props.college,
+      category: props.category,
+    });
     loaded.value = true;
   });
-onMounted(load);
+onMounted(async () => {
+  if (props.college) colleges.value = await api.colleges().catch(() => []);
+  load();
+});
+const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
 </script>
 
 <template>
   <section class="hero">
-    <h1>선배 교재, 후배에게 이어주기</h1>
-    <p class="muted">
-      판매 등록 → 구매 요청 → 판매자 수락(예약) → 거래 완료. 예약된 교재는 새 요청을 받지 않아 중복 거래가 생기지
-      않습니다.
-    </p>
-    <form class="search" @submit.prevent="load">
-      <input v-model="q" placeholder="교재명, 과목명, 저자로 검색" maxlength="50" />
-      <select v-model="status" @change="load">
+    <p><a href="#/">← 단과대학 선택</a></p>
+    <h1>{{ college ? collegeInfo?.name || college : "전체 교재" }}</h1>
+    <div class="tabs" role="tablist" aria-label="구분">
+      <button role="tab" :aria-selected="!category" :class="['tab', { active: !category }]" @click="tab('')">전체</button>
+      <button
+        v-for="(label, k) in CATEGORY_LABEL"
+        :key="k"
+        role="tab"
+        :aria-selected="category === k"
+        :class="['tab', { active: category === k }]"
+        @click="tab(k)"
+      >
+        {{ label }}<small v-if="collegeInfo"> {{ collegeInfo.byCategory[k] }}</small>
+      </button>
+    </div>
+    <form class="search" role="search" @submit.prevent="load">
+      <input v-model="q" placeholder="교재명, 과목명, 저자로 검색" maxlength="50" aria-label="검색어" />
+      <select v-model="status" @change="load" aria-label="판매 상태">
         <option value="">전체 상태</option>
         <option value="ON_SALE">판매중</option>
         <option value="RESERVED">예약중</option>
@@ -33,16 +59,21 @@ onMounted(load);
       </select>
       <button>검색</button>
     </form>
-    <p v-if="!getSession().user" class="muted"><small>둘러보기는 로그인 없이 가능합니다. 구매 요청과 판매 등록은 로그인 후 이용하세요.</small></p>
   </section>
 
-  <p v-if="loaded && !items.length" class="card muted">조건에 맞는 교재가 없습니다.</p>
+  <p v-if="loaded && !items.length" class="card muted">
+    조건에 맞는 교재가 없습니다.
+    <a :href="`#/sell${college ? `?college=${college}` : ''}`">첫 교재를 등록해 보세요.</a>
+  </p>
   <div class="cards">
     <a v-for="l in items" :key="l.id" :href="`#/listings/${l.id}`" :class="['item', l.status.toLowerCase()]">
       <div class="row"><StatusBadge :status="l.status" /><span class="price">{{ won(l.price) }}</span></div>
       <h3>{{ l.title }}</h3>
       <p class="muted">
-        <small>{{ [l.course, l.author].filter(Boolean).join(" · ") || "과목 정보 없음" }}</small>
+        <small>
+          <span v-if="l.category" class="chip">{{ CATEGORY_LABEL[l.category] }}</span>
+          {{ [l.college && !college ? l.college.name : "", l.department, l.course].filter(Boolean).join(" · ") }}
+        </small>
       </p>
       <p>
         <small>상태 {{ CONDITION_LABEL[l.condition] }} · 판매자 {{ l.sellerName }}</small>
