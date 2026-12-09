@@ -22,5 +22,6 @@ jobs:
             backend-express/package-lock.json
             frontend-vue/package-lock.json
       - run: npm run install:all
+      - run: npm run lint
       - run: npm test
       - run: npm run build
