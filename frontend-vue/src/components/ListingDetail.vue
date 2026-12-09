@@ -52,6 +52,13 @@ function sendRequest() {
     requestKey = newIdempotencyKey();
   }, "구매 요청을 보냈습니다. 판매자가 수락하면 예약됩니다.");
 }
+function toggleFavorite() {
+  run(async () => {
+    const r = listing.value.favorited ? await api.unfavorite(props.id) : await api.favorite(props.id);
+    listing.value.favorited = r.favorited;
+    listing.value.favoriteCount = r.count;
+  });
+}
 function remove() {
   if (!confirm("이 판매글을 삭제할까요? 되돌릴 수 없습니다.")) return;
   run(async () => {
@@ -69,6 +76,16 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
       <div class="row">
         <StatusBadge :status="listing.status" />
         <span v-if="listing.hidden" class="badge hidden">숨김</span>
+        <button
+          v-if="me && !isSeller"
+          :class="['heart', { on: listing.favorited }]"
+          :aria-pressed="listing.favorited"
+          :disabled="ui.busy"
+          @click="toggleFavorite"
+        >
+          {{ listing.favorited ? "♥" : "♡" }} 찜 {{ listing.favoriteCount }}
+        </button>
+        <span v-else class="muted"><small>♥ {{ listing.favoriteCount }}</small></span>
       </div>
       <h1>{{ listing.title }}</h1>
       <p class="price big">{{ won(listing.price) }}</p>
