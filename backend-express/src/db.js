@@ -114,6 +114,18 @@ CREATE TABLE IF NOT EXISTS reviews (
 );
 CREATE INDEX IF NOT EXISTS ix_reviews_seller ON reviews(seller_id);
 
+-- 알림: 내 교재·요청의 상태가 바뀌면 상대방에게 남긴다 (상태 변경과 같은 트랜잭션)
+CREATE TABLE IF NOT EXISTS notifications (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id),
+  type        TEXT    NOT NULL,
+  listing_id  INTEGER REFERENCES listings(id),
+  message     TEXT    NOT NULL,
+  read_at     TEXT,
+  created_at  TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_notifications_user ON notifications(user_id, read_at);
+
 CREATE INDEX IF NOT EXISTS ix_reports_status ON reports(status);
 CREATE INDEX IF NOT EXISTS ix_requests_listing ON purchase_requests(listing_id);
 CREATE INDEX IF NOT EXISTS ix_requests_buyer   ON purchase_requests(buyer_id);
