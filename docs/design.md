@@ -123,6 +123,7 @@ stateDiagram-v2
 | 거래 완료 | 구매자 (후기 요청) | `COMPLETED` |
 | 판매 중지 | 대기중이던 구매자들 | `REJECTED` |
 | 신고 처리로 숨김 | 판매자 | `HIDDEN` |
+| 찜한 교재 가격 인하 | 찜한 사람들 | `PRICE_DROP` |
 
 화면은 30초마다 안 읽은 수를 확인합니다(실시간 푸시는 범위 밖).
 
@@ -134,6 +135,8 @@ erDiagram
     colleges ||--o{ listings : "분류"
     colleges ||--o{ courses : "개설"
     users ||--o{ notifications : "받음"
+    users ||--o{ favorites : "찜"
+    listings ||--o{ favorites : "찜됨"
     users ||--o{ purchase_requests : "요청"
     listings ||--o{ purchase_requests : "받음"
     listings ||--o{ listing_events : "이력"
@@ -220,6 +223,11 @@ erDiagram
         text comment
         text created_at
     }
+    favorites {
+        int user_id PK
+        int listing_id PK
+        text created_at
+    }
     notifications {
         int id PK
         int user_id FK
@@ -254,7 +262,7 @@ erDiagram
 | GET | `/api/colleges` | - | 단과대학 목록과 판매중 교재 수(구분별) |
 | GET | `/api/colleges/:code/departments` | - | 단과대학의 학과 목록 |
 | GET | `/api/courses?college=&category=&department=&q=` | - | 과목 검색 (판매중 교재 수 포함) |
-| GET | `/api/listings?q=&status=&college=&category=&course=` | 선택 | 목록 (관리자는 `includeHidden=1`) |
+| GET | `/api/listings?q=&status=&college=&category=&course=&minPrice=&maxPrice=&sort=&page=&size=` | 선택 | 목록. `sort`=latest·price_asc·price_desc·popular, `size` 최대 50, 전체 개수는 `X-Total-Count` 헤더 (관리자는 `includeHidden=1`) |
 | GET | `/api/listings/:id` | 선택 | 상세 (로그인 시 `myRequest` 포함) |
 | GET | `/api/listings/:id/events` | 선택 | 진행 기록 |
 | GET | `/api/listings/:id/requests` | 필요 | 판매자·관리자: 전체 / 그 외: 내 요청만 |
@@ -273,6 +281,9 @@ erDiagram
 | GET | `/api/me/notifications/unread-count` | 필요 | 안 읽은 알림 수 |
 | POST | `/api/me/notifications/:id/read` | 필요 | 읽음 (본인 알림만) |
 | POST | `/api/me/notifications/read-all` | 필요 | 모두 읽음 |
+| PUT | `/api/listings/:id/favorite` | 필요 | 찜 (멱등, 본인 교재 불가) |
+| DELETE | `/api/listings/:id/favorite` | 필요 | 찜 해제 (멱등) |
+| GET | `/api/me/favorites` | 필요 | 내가 찜한 교재 |
 | POST | `/api/requests/:id/review` | 필요 | 거래 후기 `{rating 1~5, comment}` |
 | GET | `/api/users/:id/reviews` | - | 판매자가 받은 후기·평균 평점 |
 | POST | `/api/listings/:id/reports` | 필요 | 신고 `{reason, detail}` |
