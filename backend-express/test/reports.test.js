@@ -2,6 +2,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { startServer } from "./helpers.js";
+import { enableFailpoint, clearFailpoints } from "../src/failpoints.js";
 
 let t, admin, seller, user1, user2, listing;
 beforeEach(async () => {
@@ -12,7 +13,10 @@ beforeEach(async () => {
   user2 = await t.signup("user2@test.kr", "신고자둘");
   listing = await t.createListing(seller.token);
 });
-afterEach(() => t.close());
+afterEach(() => {
+  clearFailpoints();
+  return t.close();
+});
 
 const report = (who, id = listing.id, body = { reason: "FAKE", detail: "사진과 다른 책" }) =>
   t.call("POST", `/listings/${id}/reports`, { token: who.token, body });
@@ -95,4 +99,12 @@ test("신고 목록: 상태별로 조회하고 대기 중이 먼저 나온다", 
   const all = await t.call("GET", "/admin/reports", { token: admin.token });
   assert.deepEqual(all.body.map((r) => r.status), ["OPEN", "DISMISSED"]);
   assert.equal((await t.call("GET", "/admin/reports?status=NOPE", { token: admin.token })).status, 400);
+});
+
+test("처리 도중 오류: 신고 상태만 바뀌고 글은 공개로 남는 일이 없다 (롤백)", async () => {
+  const a = await report(user1);
+  enableFailpoint("report.resolve.afterReportUpdate");
+  assert.equal((await resolve(admin, a.body.id)).status, 500);
+  assert.equal(t.db.prepare("SELECT status FROM reports WHERE id=?").get(a.body.id).status, "OPEN");
+  assert.equal(t.db.prepare("SELECT hidden FROM listings WHERE id=?").get(listing.id).hidden, 0);
 });

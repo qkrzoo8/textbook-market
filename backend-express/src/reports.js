@@ -4,6 +4,7 @@
 // 기각(DISMISSED): 관리자만, OPEN 일 때만. RESOLVED / DISMISSED 는 종료 상태
 import { ApiError } from "./errors.js";
 import { transaction, now } from "./db.js";
+import { failpoint } from "./failpoints.js";
 
 export const REPORT_REASONS = ["FAKE", "INAPPROPRIATE", "SPAM", "OTHER"];
 export const REPORT_STATUS = ["OPEN", "RESOLVED", "DISMISSED"];
@@ -77,6 +78,7 @@ export function createReports(db) {
           )
           .run(admin.id, t, note, r.listing_id);
         if (Number(changed.changes) < 1) throw new ApiError(409, "INVALID_STATE", "이미 처리된 신고입니다.");
+        failpoint("report.resolve.afterReportUpdate");
         if (!r.listing_hidden) {
           db.prepare("UPDATE listings SET hidden=1, hidden_reason=?, updated_at=? WHERE id=?").run(
             `신고 처리: ${note || r.reason}`,
