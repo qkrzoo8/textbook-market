@@ -93,6 +93,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_open_report
   ON reports(listing_id, reporter_id)
   WHERE status = 'OPEN';
 
+-- 거래 후기: 거래 완료된 요청의 구매자만, 요청 하나당 한 번
+CREATE TABLE IF NOT EXISTS reviews (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id  INTEGER NOT NULL UNIQUE REFERENCES purchase_requests(id),
+  listing_id  INTEGER NOT NULL REFERENCES listings(id),
+  seller_id   INTEGER NOT NULL REFERENCES users(id),
+  buyer_id    INTEGER NOT NULL REFERENCES users(id),
+  rating      INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment     TEXT    NOT NULL DEFAULT '',
+  created_at  TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_reviews_seller ON reviews(seller_id);
+
 CREATE INDEX IF NOT EXISTS ix_reports_status ON reports(status);
 CREATE INDEX IF NOT EXISTS ix_requests_listing ON purchase_requests(listing_id);
 CREATE INDEX IF NOT EXISTS ix_requests_buyer   ON purchase_requests(buyer_id);
