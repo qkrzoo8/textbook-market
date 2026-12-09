@@ -296,6 +296,12 @@ export function createMarket(db) {
             collegeId(input.college), input.category, input.department, now(), id);
         mustChange(r, "판매중인 교재만 수정할 수 있습니다.");
         if (row.price !== input.price) log(id, user.id, "UPDATE", `가격 ${row.price.toLocaleString("ko-KR")}원 → ${input.price.toLocaleString("ko-KR")}원`);
+        // 가격을 내리면 찜한 사람에게 알린다
+        if (input.price < row.price) {
+          const fans = db.prepare("SELECT user_id FROM favorites WHERE listing_id = ?").all(id);
+          for (const f of fans)
+            notes.push(f.user_id, "PRICE_DROP", id, `찜한 「${input.title}」 가격이 ${input.price.toLocaleString("ko-KR")}원으로 내려갔습니다.`);
+        }
         else log(id, user.id, "UPDATE", "판매 정보 수정");
         return shapeListing(q.listing.get(id), user);
       });

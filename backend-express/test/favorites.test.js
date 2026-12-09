@@ -45,3 +45,14 @@ test("내 찜 목록: 최근에 찜한 순서", async () => {
   const r = await t.call("GET", "/me/favorites", { token: buyer.token });
   assert.deepEqual(r.body.map((l) => l.title), ["두 번째", listing.title]);
 });
+
+test("가격 인하 알림: 가격을 내리면 찜한 사람에게만, 올리면 알림 없음", async () => {
+  await fav(buyer);
+  await t.call("PUT", `/listings/${listing.id}`, { token: seller.token, body: t.listingInput({ price: 25000 }) });
+  assert.equal(t.count("SELECT COUNT(*) AS n FROM notifications WHERE type='PRICE_DROP'"), 0);
+  await t.call("PUT", `/listings/${listing.id}`, { token: seller.token, body: t.listingInput({ price: 15000 }) });
+  const n = (await t.call("GET", "/me/notifications", { token: buyer.token })).body;
+  assert.equal(n[0].type, "PRICE_DROP");
+  assert.match(n[0].message, /15,000원/);
+  assert.equal((await t.call("GET", "/me/notifications", { token: buyer2.token })).body.length, 0);
+});
