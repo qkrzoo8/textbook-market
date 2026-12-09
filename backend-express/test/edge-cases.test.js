@@ -1,0 +1,60 @@
+// 경계 상황: 멱등 키 오용, 숨김 글 이력, 요청 목록 공개 범위, 잘못된 ID
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { startServer } from "./helpers.js";
+
+let t, admin, seller, buyer, other, listing;
+before(async () => {
+  t = await startServer();
+  admin = await t.makeAdmin("admin@test.kr");
+  seller = await t.signup("seller@test.kr", "판매자");
+  buyer = await t.signup("buyer@test.kr", "구매자");
+  other = await t.signup("other@test.kr", "제삼자");
+  listing = await t.createListing(seller.token);
+});
+after(() => t.close());
+
+test("Idempotency-Key: 형식이 잘못되면 400, 다른 요청에 같은 키를 쓰면 422", async () => {
+  const bad = await t.call("POST", "/listings", { token: seller.token, body: t.listingInput(), headers: { "Idempotency-Key": "x" } });
+  assert.equal(bad.status, 400);
+  const key = { "Idempotency-Key": "shared-key-0001" };
+  assert.equal((await t.call("POST", "/listings", { token: buyer.token, body: t.listingInput(), headers: key })).status, 201);
+  const reuse = await t.call("POST", `/listings/${listing.id}/requests`, { token: buyer.token, body: {}, headers: key });
+  assert.equal(reuse.status, 422);
+  assert.equal(reuse.body.code, "IDEMPOTENCY_MISMATCH");
+});
+
+test("Idempotency-Key 는 사용자별: 다른 사용자가 같은 키를 써도 각자 처리된다", async () => {
+  const key = { "Idempotency-Key": "per-user-key-01" };
+  const a = await t.call("POST", "/listings", { token: seller.token, body: t.listingInput(), headers: key });
+  const b = await t.call("POST", "/listings", { token: other.token, body: t.listingInput(), headers: key });
+  assert.notEqual(a.body.id, b.body.id);
+});
+
+test("요청 목록: 판매자·관리자는 전부, 다른 회원은 자기 요청만", async () => {
+  const l = await t.createListing(seller.token, { title: "요청 목록 테스트" });
+  await t.requestBuy(buyer.token, l.id, "구매자 메시지");
+  await t.requestBuy(other.token, l.id, "제삼자 메시지");
+  const list = async (who) => (await t.call("GET", `/listings/${l.id}/requests`, { token: who.token })).body;
+  assert.equal((await list(seller)).length, 2);
+  assert.equal((await list(admin)).length, 2);
+  const mine = await list(buyer);
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].message, "구매자 메시지");
+});
+
+test("숨김 글의 진행 기록은 다른 사람에게 404, 판매자에게는 보인다", async () => {
+  const l = await t.createListing(seller.token, { title: "숨길 책" });
+  await t.call("PATCH", `/admin/listings/${l.id}/visibility`, { token: admin.token, body: { hidden: true, reason: "테스트" } });
+  assert.equal((await t.call("GET", `/listings/${l.id}/events`)).status, 404);
+  assert.equal((await t.call("GET", `/listings/${l.id}/events`, { token: seller.token })).status, 200);
+});
+
+test("잘못된 ID·없는 경로는 400·404 JSON 오류", async () => {
+  for (const id of ["0", "-1", "abc", "1.5", "99999999999999999999"]) {
+    assert.equal((await t.call("GET", `/listings/${id}`)).status, 400, id);
+  }
+  const r = await t.call("GET", "/nope");
+  assert.equal(r.status, 404);
+  assert.equal(r.body.code, "NOT_FOUND");
+});
