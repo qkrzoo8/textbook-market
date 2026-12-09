@@ -77,3 +77,10 @@ test("대기중 요청을 취소하면 같은 교재에 다시 요청할 수 있
   assert.notEqual(again.body.id, first.body.id);
   assert.equal(t.count("SELECT COUNT(*) n FROM purchase_requests WHERE listing_id=? AND buyer_id=?", l.id, buyer.user.id), 2);
 });
+
+test("헬스 체크: 로그인 없이 DB 상태와 가동 시간을 돌려준다", async () => {
+  const r = await t.call("GET", "/health");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.status, "ok");
+  assert.equal(typeof r.body.uptimeSec, "number");
+});
