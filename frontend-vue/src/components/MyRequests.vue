@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted } from "vue";
-import { api, won, when } from "../api";
+import { api, won, when, stars } from "../api";
 import { ui, run } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 const items = ref([]);
@@ -32,6 +32,8 @@ function cancel(r) {
           <td><StatusBadge :status="r.status" kind="request" /></td>
           <td><small>{{ when(r.createdAt) }}</small></td>
           <td>
+            <span v-if="r.review" class="stars" :title="`${r.review.rating}점`">{{ stars(r.review.rating) }}</span>
+            <a v-else-if="r.status === 'COMPLETED'" class="button small" :href="`#/listings/${r.listingId}`">후기 쓰기</a>
             <button v-if="['PENDING', 'ACCEPTED'].includes(r.status)" class="small secondary" :disabled="ui.busy" @click="cancel(r)">
               취소
             </button>
