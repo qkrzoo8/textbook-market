@@ -132,7 +132,10 @@ export function createMarket(db) {
 
   return {
     // ---------- 조회 ----------
-    listListings({ q: keyword = "", status = "", college = "", category = "", course = "", includeHidden = false } = {}, viewer) {
+    listListings(
+      { q: keyword = "", status = "", college = "", category = "", course = "", minPrice, maxPrice, sort = "latest", page = 1, size = 200, includeHidden = false } = {},
+      viewer,
+    ) {
       const where = [];
       const args = [];
       if (!(includeHidden && viewer?.role === "ADMIN")) where.push("l.hidden = 0");
@@ -152,20 +155,41 @@ export function createMarket(db) {
         where.push("l.course = ?");
         args.push(course);
       }
+      if (minPrice !== undefined) {
+        where.push("l.price >= ?");
+        args.push(minPrice);
+      }
+      if (maxPrice !== undefined) {
+        where.push("l.price <= ?");
+        args.push(maxPrice);
+      }
       if (keyword) {
         where.push("(l.title LIKE ? OR l.course LIKE ? OR l.author LIKE ?)");
         const like = `%${keyword.replace(/[%_]/g, "")}%`;
         args.push(like, like, like);
       }
+      const whereSql = where.length ? "WHERE " + where.join(" AND ") : "";
+      const ORDER = {
+        latest: "l.id DESC",
+        price_asc: "l.price ASC, l.id DESC",
+        price_desc: "l.price DESC, l.id DESC",
+        popular: "favorite_count DESC, l.id DESC",
+      };
+      const total = db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM listings l JOIN users u ON u.id = l.seller_id
+             LEFT JOIN colleges c ON c.id = l.college_id ${whereSql}`,
+        )
+        .get(...args).n;
+      // 판매중 → 예약중 → 종료 순으로 먼저 묶고, 그 안에서 선택한 정렬
       const rows = db
         .prepare(
-          `${LISTING_SELECT}
-            ${where.length ? "WHERE " + where.join(" AND ") : ""}
-            ORDER BY CASE l.status WHEN 'ON_SALE' THEN 0 WHEN 'RESERVED' THEN 1 ELSE 2 END, l.id DESC
-            LIMIT 200`,
+          `${LISTING_SELECT} ${whereSql}
+            ORDER BY CASE l.status WHEN 'ON_SALE' THEN 0 WHEN 'RESERVED' THEN 1 ELSE 2 END, ${ORDER[sort] ?? ORDER.latest}
+            LIMIT ? OFFSET ?`,
         )
-        .all(...args);
-      return rows.map((r) => shapeListing(r, viewer));
+        .all(...args, size, (page - 1) * size);
+      return { items: rows.map((r) => shapeListing(r, viewer)), total };
     },
 
     // 단과대학별 판매중 교재 수 (구분별 포함). 목록 첫 화면의 단과대학 카드에 쓴다.

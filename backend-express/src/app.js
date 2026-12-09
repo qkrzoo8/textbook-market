@@ -89,7 +89,26 @@ export function createApp({ db, jwtSecret, tokenTtl } = {}) {
     const category = typeof req.query.category === "string" ? req.query.category : "";
     if (category && !CATEGORIES.includes(category)) throw new ApiError(400, "BAD_INPUT", "category 값이 올바르지 않습니다.");
     const course = typeof req.query.course === "string" ? req.query.course.trim().slice(0, 60) : "";
-    res.json(market.listListings({ q, status, college, category, course, includeHidden: req.query.includeHidden === "1" }, viewer));
+    const int = (k, min, max, def) => {
+      if (req.query[k] === undefined || req.query[k] === "") return def;
+      const n = Number(req.query[k]);
+      if (!Number.isSafeInteger(n) || n < min || n > max) throw new ApiError(400, "BAD_INPUT", `${k} 값이 올바르지 않습니다.`);
+      return n;
+    };
+    const minPrice = int("minPrice", 0, 1000000, undefined);
+    const maxPrice = int("maxPrice", 0, 1000000, undefined);
+    if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice)
+      throw new ApiError(400, "BAD_INPUT", "최소 가격이 최대 가격보다 큽니다.");
+    const sort = typeof req.query.sort === "string" ? req.query.sort : "latest";
+    if (!["latest", "price_asc", "price_desc", "popular"].includes(sort)) throw new ApiError(400, "BAD_INPUT", "sort 값이 올바르지 않습니다.");
+    const page = int("page", 1, 10000, 1);
+    const size = int("size", 1, 50, 20);
+    const result = market.listListings(
+      { q, status, college, category, course, minPrice, maxPrice, sort, page, size, includeHidden: req.query.includeHidden === "1" },
+      viewer,
+    );
+    // 응답 본문은 배열 그대로 두고, 전체 개수는 헤더로 알려준다
+    res.set("X-Total-Count", String(result.total)).json(result.items);
   });
 
   api.get("/colleges", (_, res) => res.json(market.colleges()));
