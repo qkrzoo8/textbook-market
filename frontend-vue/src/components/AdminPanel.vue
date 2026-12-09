@@ -3,6 +3,8 @@ import { ref, onMounted } from "vue";
 import { api, won } from "../api";
 import { ui, run } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
+import AdminReports from "./AdminReports.vue";
+const tab = ref("reports");
 const items = ref([]);
 const load = async () => (items.value = await api.listings({ includeHidden: "1" }));
 onMounted(() => run(load));
@@ -19,8 +21,14 @@ function toggle(l) {
 }
 </script>
 <template>
-  <section class="card">
-    <h1>관리자 · 판매글 관리</h1>
+  <h1>관리자</h1>
+  <div class="tabs">
+    <button :class="['tab', { active: tab === 'reports' }]" @click="tab = 'reports'">신고함</button>
+    <button :class="['tab', { active: tab === 'listings' }]" @click="tab = 'listings'">판매글 관리</button>
+  </div>
+  <AdminReports v-if="tab === 'reports'" />
+  <section v-else class="card">
+    <h2>판매글 관리</h2>
     <p class="muted"><small>숨긴 판매글은 목록과 상세에서 사라지고 새 구매 요청·수락이 막힙니다. 판매자 본인과 관리자만 볼 수 있습니다.</small></p>
     <table>
       <thead><tr><th>교재</th><th>판매자</th><th>가격</th><th>상태</th><th>공개</th><th></th></tr></thead>
