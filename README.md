@@ -119,6 +119,10 @@ SEED_PASSWORD=<시드 비밀번호> BASE_URL=http://127.0.0.1:8000 npm run flow
 # Chrome 위치가 다르면 CHROME_PATH=/path/to/chrome 추가
 ```
 
+### 보고서 PDF 만들기
+
+`docs/report.md`를 고친 뒤 `cd e2e && npm install && npm run report` → `docs/report.pdf`
+
 ## 배포 (JCloud)
 
 [docs/deploy-jcloud.md](docs/deploy-jcloud.md) 참고. 요약: Node 24 설치 → clone → `npm run install:all && npm run build` → `.env` 작성(`HOST=0.0.0.0`) → `npm run seed` → systemd로 실행 → 외부 브라우저에서 확인.
