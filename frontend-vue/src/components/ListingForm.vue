@@ -3,7 +3,7 @@ import { reactive, ref, onMounted, watch } from "vue";
 import { api, newIdempotencyKey, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
 import { ui, run, go, fetchData } from "../ui";
 
-const props = defineProps({ id: Number });
+const props = defineProps({ id: { type: Number, default: undefined } });
 const form = reactive({
   title: "",
   author: "",

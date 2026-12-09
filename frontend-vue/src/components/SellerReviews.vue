@@ -3,7 +3,7 @@
 import { ref, onMounted } from "vue";
 import { api, when, stars } from "../api";
 import { fetchData } from "../ui";
-const props = defineProps({ id: Number });
+const props = defineProps({ id: { type: Number, required: true } });
 const data = ref(null);
 onMounted(() => fetchData(async () => (data.value = await api.sellerReviews(props.id))));
 </script>

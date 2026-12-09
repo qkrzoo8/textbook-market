@@ -4,7 +4,7 @@ import { ref } from "vue";
 import { api } from "../api";
 import { ui, run } from "../ui";
 
-const props = defineProps({ requestId: Number });
+const props = defineProps({ requestId: { type: Number, required: true } });
 const emit = defineEmits(["done"]);
 const rating = ref(5);
 const comment = ref("");

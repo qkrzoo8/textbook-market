@@ -6,7 +6,7 @@ import StatusBadge from "./StatusBadge.vue";
 import ReportBox from "./ReportBox.vue";
 import ReviewForm from "./ReviewForm.vue";
 
-const props = defineProps({ id: Number });
+const props = defineProps({ id: { type: Number, required: true } });
 const listing = ref(null);
 const requests = ref([]);
 const events = ref([]);

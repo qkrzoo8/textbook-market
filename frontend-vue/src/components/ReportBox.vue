@@ -4,7 +4,7 @@ import { ref } from "vue";
 import { api, REPORT_REASON_LABEL } from "../api";
 import { ui, run } from "../ui";
 
-const props = defineProps({ listingId: Number });
+const props = defineProps({ listingId: { type: Number, required: true } });
 const open = ref(false);
 const reason = ref("FAKE");
 const detail = ref("");

@@ -5,7 +5,7 @@ import { api, won, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
 import { ui, go, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 
-const props = defineProps({ college: String, category: String });
+const props = defineProps({ college: { type: String, default: "" }, category: { type: String, default: "" } });
 const items = ref([]);
 const colleges = ref([]);
 const q = ref(ui.route.query.get("q") || "");
