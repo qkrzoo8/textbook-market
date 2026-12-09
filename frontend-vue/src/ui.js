@@ -4,8 +4,8 @@ import { reactive } from "vue";
 export const ui = reactive({ message: "", kind: "info", busy: false, route: parse() });
 
 function parse() {
-  const path = location.hash.replace(/^#/, "") || "/";
-  return { path, parts: path.split("/").filter(Boolean) };
+  const [path, query = ""] = (location.hash.replace(/^#/, "") || "/").split("?");
+  return { path, parts: path.split("/").filter(Boolean), query: new URLSearchParams(query) };
 }
 window.addEventListener("hashchange", () => (ui.route = parse()));
 export const go = (path) => (location.hash = path);
