@@ -1,0 +1,106 @@
+// SQLite 연결과 스키마. 과제 2의 sql.js(메모리 DB + 파일 덮어쓰기) 대신
+// Node 내장 node:sqlite를 사용해 실제 파일 DB에서 트랜잭션을 보장한다.
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  email         TEXT    NOT NULL UNIQUE,
+  name          TEXT    NOT NULL,
+  password_salt BLOB    NOT NULL,
+  password_hash BLOB    NOT NULL,
+  role          TEXT    NOT NULL DEFAULT 'USER' CHECK (role IN ('USER','ADMIN')),
+  created_at    TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS listings (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  seller_id     INTEGER NOT NULL REFERENCES users(id),
+  title         TEXT    NOT NULL,
+  author        TEXT    NOT NULL DEFAULT '',
+  course        TEXT    NOT NULL DEFAULT '',
+  condition     TEXT    NOT NULL CHECK (condition IN ('A','B','C')),
+  price         INTEGER NOT NULL CHECK (price >= 0 AND price <= 1000000),
+  description   TEXT    NOT NULL DEFAULT '',
+  status        TEXT    NOT NULL DEFAULT 'ON_SALE'
+                CHECK (status IN ('ON_SALE','RESERVED','SOLD','WITHDRAWN')),
+  hidden        INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0,1)),
+  hidden_reason TEXT,
+  created_at    TEXT    NOT NULL,
+  updated_at    TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS purchase_requests (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  listing_id  INTEGER NOT NULL REFERENCES listings(id),
+  buyer_id    INTEGER NOT NULL REFERENCES users(id),
+  message     TEXT    NOT NULL DEFAULT '',
+  status      TEXT    NOT NULL DEFAULT 'PENDING'
+              CHECK (status IN ('PENDING','ACCEPTED','REJECTED','CANCELED','COMPLETED')),
+  created_at  TEXT    NOT NULL,
+  updated_at  TEXT    NOT NULL
+);
+
+-- 같은 구매자가 같은 교재에 진행 중인 요청을 두 개 가질 수 없다 (중복 요청 방지의 DB 차원 보장)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_request
+  ON purchase_requests(listing_id, buyer_id)
+  WHERE status IN ('PENDING','ACCEPTED');
+
+-- 한 교재에 수락된(예약) 요청은 최대 하나
+CREATE UNIQUE INDEX IF NOT EXISTS uq_one_accepted
+  ON purchase_requests(listing_id)
+  WHERE status = 'ACCEPTED';
+
+-- 상태 변경 이력 (누가, 언제, 무엇을 바꿨는지)
+CREATE TABLE IF NOT EXISTS listing_events (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  listing_id  INTEGER NOT NULL REFERENCES listings(id),
+  actor_id    INTEGER NOT NULL REFERENCES users(id),
+  action      TEXT    NOT NULL,
+  detail      TEXT    NOT NULL DEFAULT '',
+  created_at  TEXT    NOT NULL
+);
+
+-- Idempotency-Key 로 같은 등록 요청이 두 번 처리되지 않게 한다
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  user_id     INTEGER NOT NULL,
+  key         TEXT    NOT NULL,
+  scope       TEXT    NOT NULL,
+  status_code INTEGER NOT NULL,
+  body        TEXT    NOT NULL,
+  created_at  TEXT    NOT NULL,
+  PRIMARY KEY (user_id, key)
+);
+
+CREATE INDEX IF NOT EXISTS ix_requests_listing ON purchase_requests(listing_id);
+CREATE INDEX IF NOT EXISTS ix_requests_buyer   ON purchase_requests(buyer_id);
+CREATE INDEX IF NOT EXISTS ix_listings_seller  ON listings(seller_id);
+CREATE INDEX IF NOT EXISTS ix_events_listing   ON listing_events(listing_id);
+`;
+
+export function openDb(file = process.env.DB_FILE || "data/market.sqlite") {
+  if (file !== ":memory:") mkdirSync(dirname(resolve(file)), { recursive: true });
+  const db = new DatabaseSync(file === ":memory:" ? file : resolve(file));
+  db.exec("PRAGMA foreign_keys = ON;");
+  if (file !== ":memory:") db.exec("PRAGMA journal_mode = WAL;");
+  db.exec("PRAGMA busy_timeout = 3000;");
+  db.exec(SCHEMA);
+  return db;
+}
+
+// 여러 변경을 하나의 작업으로 묶는다. fn 안에서 예외가 나면 전부 되돌린다.
+export function transaction(db, fn) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = fn();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export const now = () => new Date().toISOString();

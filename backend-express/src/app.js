@@ -1,126 +1,159 @@
-import "dotenv/config";
+// Express API. 라우트 → 입력 검사 → market 서비스(업무 규칙) → SQLite 순서로 처리한다.
 import express from "express";
 import { ApiError } from "./errors.js";
-import { store } from "./store.js";
-import { findPublic, verifyCredentials } from "./users.js";
-import { issueToken, currentUserId, assertOwner } from "./auth.js";
-const app = express();
-app.use(express.json({ limit: "64kb" }));
-function fields(body, limits) {
-  if (
-    !body ||
-    Array.isArray(body) ||
-    typeof body !== "object" ||
-    Object.keys(body).some((k) => !(k in limits))
-  )
-    throw new ApiError(400, "BAD_INPUT", "허용된 JSON 필드만 보내세요.");
-  const result = {};
-  for (const [k, max] of Object.entries(limits)) {
-    if (
-      typeof body[k] !== "string" ||
-      !body[k].trim() ||
-      [...body[k].trim()].length > max
-    )
-      throw new ApiError(400, "BAD_INPUT", `${k} 입력을 확인하세요.`);
-    result[k] = k === "password" ? body[k] : body[k].trim();
-  }
-  return result;
-}
-function postId(req) {
-  if (
-    !/^[1-9]\d*$/.test(req.params.id) ||
-    !Number.isSafeInteger(Number(req.params.id))
-  )
-    throw new ApiError(400, "BAD_INPUT", "ID는 양의 정수여야 합니다.");
-  return Number(req.params.id);
-}
-function getPost(id) {
-  const p = store.get(id);
-  if (!p) throw new ApiError(404, "NOT_FOUND", "게시글이 없습니다.");
-  return p;
-}
-app.get("/api/health", (_, res) =>
-  res.json({ status: "ok", stack: "express" }),
-);
-app.post("/api/auth/login", (req, res) => {
-  const input = fields(req.body, { email: 254, password: 128 });
-  const user = verifyCredentials(input.email, input.password);
-  if (!user)
-    throw new ApiError(
-      401,
-      "INVALID_CREDENTIALS",
-      "이메일 또는 비밀번호를 확인하세요.",
-    );
-  const accessToken = issueToken(user);
-  res.json({
-    accessToken,
-    expiresIn: Number(process.env.TOKEN_TTL || 90),
-    user,
-  });
-});
-app.get("/api/me", (req, res) => {
-  const user = findPublic(currentUserId(req));
-  if (!user)
-    throw new ApiError(401, "INVALID_TOKEN", "사용자를 확인할 수 없습니다.");
-  res.json(user);
-});
-app.get("/api/posts", (_, res) => res.json(store.list()));
-app.get("/api/posts/:id", (req, res) => res.json(getPost(postId(req))));
-app.post("/api/posts", (req, res) => {
-  const userId = currentUserId(req);
-  const p = store.create(
-    fields(req.body, { title: 100, content: 5000 }),
-    userId,
-  );
-  res.status(201).location(`/api/posts/${p.id}`).json(p);
-});
-app.put("/api/posts/:id", (req, res) => {
-  const userId = currentUserId(req),
-    id = postId(req),
-    p = getPost(id);
-  assertOwner(userId, p.authorId);
-  res.json(store.update(id, fields(req.body, { title: 100, content: 5000 })));
-});
-app.delete("/api/posts/:id", (req, res) => {
-  const userId = currentUserId(req),
-    id = postId(req),
-    p = getPost(id);
-  assertOwner(userId, p.authorId);
-  store.remove(id);
-  res.status(204).end();
-});
-app.use((_, res) =>
-  res.status(404).json({ code: "NOT_FOUND", message: "API 경로가 없습니다." }),
-);
-app.use((error, req, res, next) => {
-  const status =
-    error instanceof ApiError
-      ? error.status
-      : error.type === "entity.parse.failed"
-        ? 400
-        : 500;
-  if (status === 401) res.set("WWW-Authenticate", "Bearer");
-  res
-    .status(status)
-    .json({
-      code:
-        error instanceof ApiError
-          ? error.code
-          : status === 400
-            ? "BAD_INPUT"
-            : "INTERNAL_ERROR",
-      message: status === 500 ? "서버 오류가 발생했습니다." : error.message,
+import { createUserRepo } from "./users.js";
+import { createAuth } from "./auth.js";
+import { createMarket, LISTING_STATUS } from "./market.js";
+import { createIdempotency } from "./idempotency.js";
+import { parseBody, idParam } from "./validate.js";
+
+const LISTING_SPEC = {
+  title: { type: "string", required: true, max: 100, label: "교재명" },
+  author: { type: "string", max: 60, default: "", label: "저자" },
+  course: { type: "string", max: 60, default: "", label: "과목명" },
+  condition: { type: "enum", values: ["A", "B", "C"], required: true, label: "상태 등급" },
+  price: { type: "int", min: 0, max: 1000000, required: true, label: "가격" },
+  description: { type: "string", max: 2000, default: "", label: "설명" },
+};
+
+export function createApp({ db, jwtSecret, tokenTtl } = {}) {
+  const users = createUserRepo(db);
+  const auth = createAuth({ users, secretHex: jwtSecret, ttl: tokenTtl });
+  const market = createMarket(db);
+  const idempotent = createIdempotency(db);
+
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "64kb" }));
+  const api = express.Router();
+
+  api.get("/health", (_, res) => res.json({ status: "ok" }));
+
+  // ---------- 인증 ----------
+  api.post("/auth/signup", (req, res) => {
+    const input = parseBody(req.body, {
+      email: { type: "string", required: true, max: 254, pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, label: "이메일" },
+      name: { type: "string", required: true, min: 2, max: 20, label: "이름" },
+      password: { type: "string", required: true, min: 8, max: 72, raw: true, label: "비밀번호" },
     });
-});
-app.listen(Number(process.env.PORT || 8000), "127.0.0.1", (error) => {
-  if (error) {
-    console.error("서버 시작 실패:", error.message);
-    process.exitCode = 1;
-    return;
-  }
-  console.log(
-    "게시판 시작 코드 http://127.0.0.1:" +
-      (process.env.PORT || 8000) +
-      " — 인증 TODO 미완성",
+    const user = users.create({ ...input, email: input.email.toLowerCase() });
+    res.status(201).json({ accessToken: auth.issueToken(user), expiresIn: auth.ttl, user });
+  });
+
+  api.post("/auth/login", (req, res) => {
+    const input = parseBody(req.body, {
+      email: { type: "string", required: true, max: 254, label: "이메일" },
+      password: { type: "string", required: true, max: 72, raw: true, label: "비밀번호" },
+    });
+    const user = users.verify(input.email.toLowerCase(), input.password);
+    if (!user) throw new ApiError(401, "INVALID_CREDENTIALS", "이메일 또는 비밀번호를 확인하세요.");
+    res.json({ accessToken: auth.issueToken(user), expiresIn: auth.ttl, user });
+  });
+
+  api.get("/me", (req, res) => res.json(auth.currentUser(req)));
+  api.get("/me/listings", (req, res) => res.json(market.myListings(auth.currentUser(req))));
+  api.get("/me/requests", (req, res) => res.json(market.myRequests(auth.currentUser(req))));
+
+  // ---------- 판매글 ----------
+  api.get("/listings", (req, res) => {
+    const viewer = auth.optionalUser(req);
+    const status = typeof req.query.status === "string" ? req.query.status : "";
+    if (status && !LISTING_STATUS.includes(status)) throw new ApiError(400, "BAD_INPUT", "status 값이 올바르지 않습니다.");
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 50) : "";
+    res.json(market.listListings({ q, status, includeHidden: req.query.includeHidden === "1" }, viewer));
+  });
+
+  api.get("/listings/:id", (req, res) => res.json(market.getListing(idParam(req.params.id), auth.optionalUser(req))));
+  api.get("/listings/:id/events", (req, res) =>
+    res.json(market.events(idParam(req.params.id), auth.optionalUser(req))),
   );
-});
+
+  api.post("/listings", (req, res) => {
+    const user = auth.currentUser(req);
+    const input = parseBody(req.body, LISTING_SPEC);
+    idempotent(req, res, user, "POST /listings", () => {
+      const listing = market.createListing(input, user);
+      res.location(`/api/listings/${listing.id}`);
+      return { status: 201, body: listing };
+    });
+  });
+
+  api.put("/listings/:id", (req, res) => {
+    const user = auth.currentUser(req);
+    const id = idParam(req.params.id);
+    res.json(market.updateListing(id, parseBody(req.body, LISTING_SPEC), user));
+  });
+
+  api.delete("/listings/:id", (req, res) => {
+    const user = auth.currentUser(req);
+    market.deleteListing(idParam(req.params.id), user);
+    res.status(204).end();
+  });
+
+  api.post("/listings/:id/withdraw", (req, res) =>
+    res.json(market.withdraw(idParam(req.params.id), auth.currentUser(req))),
+  );
+  api.post("/listings/:id/release", (req, res) =>
+    res.json(market.release(idParam(req.params.id), auth.currentUser(req))),
+  );
+  api.post("/listings/:id/complete", (req, res) =>
+    res.json(market.complete(idParam(req.params.id), auth.currentUser(req))),
+  );
+
+  // ---------- 구매 요청 ----------
+  api.get("/listings/:id/requests", (req, res) =>
+    res.json(market.listRequests(idParam(req.params.id), auth.currentUser(req))),
+  );
+
+  api.post("/listings/:id/requests", (req, res) => {
+    const user = auth.currentUser(req);
+    const id = idParam(req.params.id);
+    const input = parseBody(req.body ?? {}, { message: { type: "string", max: 300, default: "", label: "메시지" } });
+    idempotent(req, res, user, `POST /listings/${id}/requests`, () => ({
+      status: 201,
+      body: market.createRequest(id, input, user),
+    }));
+  });
+
+  api.post("/requests/:id/accept", (req, res) =>
+    res.json(market.acceptRequest(idParam(req.params.id), auth.currentUser(req))),
+  );
+  api.post("/requests/:id/reject", (req, res) =>
+    res.json(market.rejectRequest(idParam(req.params.id), auth.currentUser(req))),
+  );
+  api.post("/requests/:id/cancel", (req, res) =>
+    res.json(market.cancelRequest(idParam(req.params.id), auth.currentUser(req))),
+  );
+
+  // ---------- 관리자 ----------
+  api.patch("/admin/listings/:id/visibility", (req, res) => {
+    const user = auth.currentUser(req);
+    auth.requireAdmin(user);
+    const input = parseBody(req.body, {
+      hidden: { type: "bool", required: true, label: "숨김 여부" },
+      reason: { type: "string", max: 200, default: "", label: "사유" },
+    });
+    res.json(market.setHidden(idParam(req.params.id), input, user));
+  });
+
+  api.use((_, res) => res.status(404).json({ code: "NOT_FOUND", message: "API 경로가 없습니다." }));
+  app.use("/api", api);
+
+  // 오류 응답 형식 { code, message } 는 과제 2와 동일하게 유지
+  app.use((error, req, res, next) => {
+    const status =
+      error instanceof ApiError ? error.status : error.type === "entity.parse.failed" ? 400 : 500;
+    if (status === 500) console.error(error);
+    if (status === 401) res.set("WWW-Authenticate", "Bearer");
+    res.status(status).json({
+      code: error instanceof ApiError ? error.code : status === 400 ? "BAD_INPUT" : "INTERNAL_ERROR",
+      message:
+        status === 500
+          ? "처리 중 오류가 발생해 변경 내용을 저장하지 않았습니다. 잠시 후 다시 시도하세요."
+          : status === 400 && !(error instanceof ApiError)
+            ? "JSON 형식이 올바르지 않습니다."
+            : error.message,
+    });
+  });
+  return app;
+}
