@@ -1,7 +1,8 @@
 // SQLite 연결과 스키마. 과제 2의 sql.js(메모리 DB + 파일 덮어쓰기) 대신
 // Node 내장 node:sqlite를 사용해 실제 파일 DB에서 트랜잭션을 보장한다.
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 
 const SCHEMA = `
@@ -183,6 +184,30 @@ function seedColleges(db) {
   DEFAULT_COLLEGES.forEach(([code, name], i) => insert.run(code, name, i + 1));
 }
 
+// seed/courses.csv 를 읽어 과목 테이블에 없는 것만 추가한다. CSV에 줄을 더하면 다음 시작 때 반영된다.
+const COURSES_CSV = fileURLToPath(new URL("../seed/courses.csv", import.meta.url));
+export function loadCourses(db, file = COURSES_CSV) {
+  if (!existsSync(file)) return 0;
+  const lines = readFileSync(file, "utf8").split(/\r?\n/).slice(1).filter((l) => l.trim());
+  const college = db.prepare("SELECT id FROM colleges WHERE code = ?");
+  const insert = db.prepare("INSERT OR IGNORE INTO courses(college_id, category, department, name) VALUES (?,?,?,?)");
+  let added = 0;
+  db.exec("BEGIN");
+  try {
+    for (const line of lines) {
+      const [code, category, department = "", name] = line.split(",").map((v) => v.trim());
+      const c = college.get(code);
+      if (!c || !name || !["GENERAL", "MAJOR", "ELECTIVE"].includes(category)) continue;
+      added += Number(insert.run(c.id, category, department, name).changes);
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  return added;
+}
+
 export function openDb(file = process.env.DB_FILE || "data/market.sqlite") {
   if (file !== ":memory:") mkdirSync(dirname(resolve(file)), { recursive: true });
   const db = new DatabaseSync(file === ":memory:" ? file : resolve(file));
@@ -192,6 +217,7 @@ export function openDb(file = process.env.DB_FILE || "data/market.sqlite") {
   db.exec(SCHEMA);
   migrate(db);
   seedColleges(db);
+  loadCourses(db);
   return db;
 }
 
