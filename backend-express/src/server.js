@@ -8,6 +8,7 @@ import { openDb } from "./db.js";
 import { createApp } from "./app.js";
 
 const db = openDb();
+let httpServer; // shutdown() 에서 닫기 위해 보관
 const app = createApp({
   db,
   jwtSecret: process.env.JWT_SECRET,
@@ -28,7 +29,7 @@ if (existsSync(dist)) {
 function start(server, withStatic) {
   const host = process.env.HOST || "127.0.0.1";
   const port = Number(process.env.PORT || 8000);
-  server.listen(port, host, (error) => {
+  httpServer = server.listen(port, host, (error) => {
     if (error) {
       console.error("서버 시작 실패:", error.message);
       process.exitCode = 1;
@@ -37,3 +38,15 @@ function start(server, withStatic) {
     console.log(`중고 교재 거래 서버 http://${host}:${port}${withStatic ? " (화면 포함)" : " (API만)"}`);
   });
 }
+
+// systemctl stop/restart 때 진행 중인 요청을 마치고 DB를 닫은 뒤 종료한다
+function shutdown(signal) {
+  console.log(`${signal} 받음: 서버를 종료합니다.`);
+  setTimeout(() => process.exit(1), 5000).unref(); // 5초 안에 끝나지 않으면 강제 종료
+  httpServer.close(() => {
+    db.close();
+    process.exit(0);
+  });
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
