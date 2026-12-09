@@ -7,7 +7,7 @@ import { failpoint } from "./failpoints.js";
 export const LISTING_STATUS = ["ON_SALE", "RESERVED", "SOLD", "WITHDRAWN"];
 export const REQUEST_STATUS = ["PENDING", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED"];
 
-const notFound = (what = "교재") => new ApiError(404, "NOT_FOUND", `${what}을(를) 찾을 수 없습니다.`);
+const notFound = (what = "교재를") => new ApiError(404, "NOT_FOUND", `${what} 찾을 수 없습니다.`);
 const forbidden = (msg) => new ApiError(403, "FORBIDDEN", msg);
 const invalidState = (msg) => new ApiError(409, "INVALID_STATE", msg);
 
@@ -96,7 +96,7 @@ export function createMarket(db) {
   }
   function loadRequest(id) {
     const r = q.request.get(id);
-    if (!r) throw notFound("구매 요청");
+    if (!r) throw notFound("구매 요청을");
     return r;
   }
 

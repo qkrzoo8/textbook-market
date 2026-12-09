@@ -35,7 +35,7 @@ export function createReports(db) {
   return {
     create(listingId, { reason, detail }, user) {
       const l = db.prepare("SELECT id, seller_id, hidden FROM listings WHERE id = ?").get(listingId);
-      if (!l || l.hidden) throw new ApiError(404, "NOT_FOUND", "교재을(를) 찾을 수 없습니다.");
+      if (!l || l.hidden) throw new ApiError(404, "NOT_FOUND", "교재를 찾을 수 없습니다.");
       if (l.seller_id === user.id) throw new ApiError(403, "FORBIDDEN", "본인 글은 신고할 수 없습니다.");
       const dup = db
         .prepare("SELECT id FROM reports WHERE listing_id = ? AND reporter_id = ? AND status = 'OPEN'")
