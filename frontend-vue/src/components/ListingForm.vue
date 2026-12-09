@@ -1,7 +1,7 @@
 <script setup>
 import { reactive, ref, onMounted, watch } from "vue";
 import { api, newIdempotencyKey, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
-import { ui, run, go } from "../ui";
+import { ui, run, go, fetchData } from "../ui";
 
 const props = defineProps({ id: Number });
 const form = reactive({
@@ -46,7 +46,7 @@ onMounted(async () => {
   const pre = new URLSearchParams(location.hash.split("?")[1] || "").get("college");
   if (pre && !props.id) form.college = pre;
   if (!props.id) return;
-  run(async () => {
+  fetchData(async () => {
     const l = await api.listing(props.id);
     if (l.status !== "ON_SALE") throw new Error("판매중인 교재만 수정할 수 있습니다.");
     Object.assign(form, {

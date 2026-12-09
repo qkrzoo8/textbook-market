@@ -2,11 +2,11 @@
 // 목록 첫 화면: 단과대학을 먼저 고른다
 import { ref, onMounted } from "vue";
 import { api, getSession } from "../api";
-import { run, go } from "../ui";
+import { run, go, fetchData } from "../ui";
 
 const colleges = ref([]);
 const q = ref("");
-onMounted(() => run(async () => (colleges.value = await api.colleges())));
+onMounted(() => fetchData(async () => (colleges.value = await api.colleges())));
 const search = () => go(`/all?q=${encodeURIComponent(q.value.trim())}`);
 </script>
 

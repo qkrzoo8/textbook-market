@@ -1,11 +1,11 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, when } from "../api";
-import { ui, run, go } from "../ui";
+import { ui, run, go, fetchData } from "../ui";
 
 const items = ref([]);
 const load = async () => (items.value = await api.notifications());
-onMounted(() => run(load));
+onMounted(() => fetchData(load));
 
 function open(n) {
   run(async () => {

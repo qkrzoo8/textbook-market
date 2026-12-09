@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, won } from "../api";
-import { ui, run } from "../ui";
+import { ui, run, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 import AdminReports from "./AdminReports.vue";
 import AdminUsers from "./AdminUsers.vue";
@@ -9,7 +9,7 @@ import AdminStats from "./AdminStats.vue";
 const tab = ref("stats");
 const items = ref([]);
 const load = async () => (items.value = await api.listings({ includeHidden: "1", size: 50 }));
-onMounted(() => run(load));
+onMounted(() => fetchData(load));
 function toggle(l) {
   const reason = l.hidden ? "" : prompt("숨김 사유를 입력하세요", "운영 정책 위반");
   if (reason === null) return;

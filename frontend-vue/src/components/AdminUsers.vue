@@ -1,11 +1,11 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, when } from "../api";
-import { ui, run } from "../ui";
+import { ui, run, fetchData } from "../ui";
 const items = ref([]);
 const q = ref("");
 const load = async () => (items.value = await api.adminUsers(q.value.trim()));
-onMounted(() => run(load));
+onMounted(() => fetchData(load));
 function toggle(u) {
   const text = u.suspended
     ? `${u.name}님의 정지를 해제할까요?`
@@ -24,7 +24,7 @@ function toggle(u) {
   <section class="card">
     <div class="row">
       <h2>회원 관리</h2>
-      <form class="search compact" role="search" @submit.prevent="run(load)">
+      <form class="search compact" role="search" @submit.prevent="fetchData(load)">
         <input v-model="q" placeholder="이메일·이름 검색" aria-label="회원 검색" />
         <button class="small">검색</button>
       </form>

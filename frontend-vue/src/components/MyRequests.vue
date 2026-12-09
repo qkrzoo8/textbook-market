@@ -1,11 +1,11 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, won, when, stars } from "../api";
-import { ui, run } from "../ui";
+import { ui, run, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 const items = ref([]);
 const load = async () => (items.value = await api.myRequests());
-onMounted(() => run(load));
+onMounted(() => fetchData(load));
 function cancel(r) {
   const text = r.status === "ACCEPTED" ? "예약을 취소할까요? 교재는 다시 판매중이 됩니다." : "구매 요청을 취소할까요?";
   if (!confirm(text)) return;

@@ -2,7 +2,7 @@
 // 교재 목록. 단과대학이 정해지면 교양/전공/일반선택 탭으로 나눠 보여준다.
 import { ref, computed, onMounted } from "vue";
 import { api, won, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
-import { ui, run, go } from "../ui";
+import { ui, run, go, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 
 const props = defineProps({ college: String, category: String });
@@ -25,7 +25,7 @@ const collegeInfo = computed(() => colleges.value.find((c) => c.code === props.c
 const base = computed(() => (props.college ? `/c/${props.college}` : "/all"));
 
 const load = () =>
-  run(async () => {
+  fetchData(async () => {
     items.value = await api.listings({
       q: q.value.trim(),
       status: status.value,

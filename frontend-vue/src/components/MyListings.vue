@@ -1,10 +1,10 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, won, when } from "../api";
-import { run } from "../ui";
+import { run, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 const items = ref([]);
-onMounted(() => run(async () => (items.value = await api.myListings())));
+onMounted(() => fetchData(async () => (items.value = await api.myListings())));
 </script>
 <template>
   <section class="card">

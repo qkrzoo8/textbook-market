@@ -1,7 +1,7 @@
 // 화면 공통 상태: 알림 메시지, 처리 중 여부, 간단한 해시 라우팅
 import { reactive } from "vue";
 
-export const ui = reactive({ message: "", kind: "info", busy: false, route: parse() });
+export const ui = reactive({ message: "", kind: "info", busy: false, loading: 0, route: parse() });
 
 function parse() {
   const [path, query = ""] = (location.hash.replace(/^#/, "") || "/").split("?");
@@ -37,5 +37,20 @@ export async function run(action, success) {
     return false;
   } finally {
     ui.busy = false;
+  }
+}
+
+// 화면 데이터 불러오기. 버튼 작업(run)과 달리 서로 막지 않아 여러 개가 동시에 실행될 수 있다.
+export async function fetchData(action) {
+  ui.loading++;
+  try {
+    await action();
+    return true;
+  } catch (e) {
+    notify(e.message, "error");
+    if (e.status === 401) go("/login");
+    return false;
+  } finally {
+    ui.loading--;
   }
 }

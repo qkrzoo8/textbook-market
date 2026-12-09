@@ -1,11 +1,11 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, won, CATEGORY_LABEL } from "../api";
-import { ui, run } from "../ui";
+import { ui, run, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 const items = ref([]);
 const load = async () => (items.value = await api.myFavorites());
-onMounted(() => run(load));
+onMounted(() => fetchData(load));
 const remove = (l) =>
   run(async () => {
     await api.unfavorite(l.id);

@@ -2,12 +2,12 @@
 // 관리자 신고함: 처리 대기 신고를 처리(글 숨김) 또는 기각한다.
 import { ref, onMounted } from "vue";
 import { api, when, REPORT_REASON_LABEL, REPORT_STATUS_LABEL } from "../api";
-import { ui, run } from "../ui";
+import { ui, run, fetchData } from "../ui";
 
 const status = ref("OPEN");
 const items = ref([]);
 const load = async () => (items.value = await api.adminReports(status.value));
-onMounted(() => run(load));
+onMounted(() => fetchData(load));
 
 function handle(r, action) {
   const note = prompt(action === "resolve" ? "처리 메모 (글이 숨겨집니다)" : "기각 사유", "");
@@ -26,7 +26,7 @@ function handle(r, action) {
   <section class="card">
     <div class="row">
       <h2>신고함</h2>
-      <select v-model="status" @change="run(load)" aria-label="신고 상태">
+      <select v-model="status" @change="fetchData(load)" aria-label="신고 상태">
         <option value="OPEN">처리 대기</option>
         <option value="RESOLVED">처리됨</option>
         <option value="DISMISSED">기각</option>

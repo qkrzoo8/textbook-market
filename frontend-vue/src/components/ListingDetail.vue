@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { api, getSession, newIdempotencyKey, won, when, stars, CONDITION_LABEL, CATEGORY_LABEL, ACTION_LABEL } from "../api";
-import { ui, run, go, notify } from "../ui";
+import { ui, run, go, notify, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 import ReportBox from "./ReportBox.vue";
 import ReviewForm from "./ReviewForm.vue";
@@ -28,7 +28,7 @@ async function load() {
   requests.value = me.value ? await api.requests(props.id) : [];
 }
 onMounted(() =>
-  run(load).then((ok) => {
+  fetchData(load).then((ok) => {
     if (!ok && !listing.value) go("/");
   }),
 );

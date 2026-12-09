@@ -1,9 +1,9 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { api, LISTING_LABEL } from "../api";
-import { run } from "../ui";
+import { run, fetchData } from "../ui";
 const s = ref(null);
-onMounted(() => run(async () => (s.value = await api.adminStats())));
+onMounted(() => fetchData(async () => (s.value = await api.adminStats())));
 </script>
 <template>
   <section v-if="s" class="card">

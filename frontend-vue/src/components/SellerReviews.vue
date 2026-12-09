@@ -2,10 +2,10 @@
 // 판매자 프로필: 받은 후기와 평균 평점
 import { ref, onMounted } from "vue";
 import { api, when, stars } from "../api";
-import { run } from "../ui";
+import { run, fetchData } from "../ui";
 const props = defineProps({ id: Number });
 const data = ref(null);
-onMounted(() => run(async () => (data.value = await api.sellerReviews(props.id))));
+onMounted(() => fetchData(async () => (data.value = await api.sellerReviews(props.id))));
 </script>
 <template>
   <section v-if="data" class="card narrow">
