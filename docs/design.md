@@ -109,6 +109,23 @@ stateDiagram-v2
 | 여러 테이블 변경 중 실패 | `BEGIN IMMEDIATE … COMMIT`, 예외 시 `ROLLBACK`. 테스트에서 고장 주입(failpoint)으로 확인 | `db.js` `transaction()` |
 | 같은 이메일 동시 가입 | `users.email UNIQUE` 제약 → 409 | `users.js` |
 
+## 4-1. 알림
+
+상태가 바뀌면 상대방에게 알림을 남깁니다. 알림은 상태 변경과 **같은 트랜잭션**에서 저장되므로, 거절(4xx)되거나 롤백된 처리에서는 알림이 생기지 않습니다.
+
+| 사건 | 받는 사람 | 종류 |
+| --- | --- | --- |
+| 구매 요청 | 판매자 | `REQUEST` |
+| 요청 수락 | 수락된 구매자 / 자동 거절된 구매자들 | `ACCEPTED` / `REJECTED` |
+| 요청 거절 | 구매자 | `REJECTED` |
+| 요청·예약 취소 | 판매자 | `CANCELED` |
+| 예약 해제 | 예약했던 구매자 | `RELEASED` |
+| 거래 완료 | 구매자 (후기 요청) | `COMPLETED` |
+| 판매 중지 | 대기중이던 구매자들 | `REJECTED` |
+| 신고 처리로 숨김 | 판매자 | `HIDDEN` |
+
+화면은 30초마다 안 읽은 수를 확인합니다(실시간 푸시는 범위 밖).
+
 ## 5. 데이터 모델 (ERD)
 
 ```mermaid
@@ -116,6 +133,7 @@ erDiagram
     users ||--o{ listings : "판매"
     colleges ||--o{ listings : "분류"
     colleges ||--o{ courses : "개설"
+    users ||--o{ notifications : "받음"
     users ||--o{ purchase_requests : "요청"
     listings ||--o{ purchase_requests : "받음"
     listings ||--o{ listing_events : "이력"
@@ -202,6 +220,15 @@ erDiagram
         text comment
         text created_at
     }
+    notifications {
+        int id PK
+        int user_id FK
+        text type
+        int listing_id FK
+        text message
+        text read_at
+        text created_at
+    }
     idempotency_keys {
         int user_id PK
         text key PK
@@ -242,6 +269,10 @@ erDiagram
 | POST | `/api/requests/:id/reject` | 필요 | 거절 |
 | POST | `/api/requests/:id/cancel` | 필요 | 취소 |
 | PATCH | `/api/admin/listings/:id/visibility` | 관리자 | `{hidden, reason}` |
+| GET | `/api/me/notifications?unread=1` | 필요 | 내 알림 (최근 50개) |
+| GET | `/api/me/notifications/unread-count` | 필요 | 안 읽은 알림 수 |
+| POST | `/api/me/notifications/:id/read` | 필요 | 읽음 (본인 알림만) |
+| POST | `/api/me/notifications/read-all` | 필요 | 모두 읽음 |
 | POST | `/api/requests/:id/review` | 필요 | 거래 후기 `{rating 1~5, comment}` |
 | GET | `/api/users/:id/reviews` | - | 판매자가 받은 후기·평균 평점 |
 | POST | `/api/listings/:id/reports` | 필요 | 신고 `{reason, detail}` |
