@@ -145,6 +145,14 @@ CREATE TABLE IF NOT EXISTS favorites (
   PRIMARY KEY (user_id, listing_id)
 );
 
+-- 로그인 실패 기록: 짧은 시간에 많이 틀리면 잠시 막는다
+CREATE TABLE IF NOT EXISTS login_failures (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  email       TEXT    NOT NULL,
+  created_at  TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_login_failures ON login_failures(email, created_at);
+
 CREATE INDEX IF NOT EXISTS ix_reports_status ON reports(status);
 CREATE INDEX IF NOT EXISTS ix_requests_listing ON purchase_requests(listing_id);
 CREATE INDEX IF NOT EXISTS ix_requests_buyer   ON purchase_requests(buyer_id);
