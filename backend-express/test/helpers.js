@@ -63,6 +63,18 @@ export async function startServer({ clock } = {}) {
     return call("POST", `/listings/${listingId}/requests`, { token, body: { message } });
   }
 
+  // 사진 올리기: JSON 이 아니라 파일 바이트를 본문 그대로 보낸다
+  async function upload(token, listingId, buf, type = "image/png") {
+    const res = await fetch(`${base}/listings/${listingId}/photos`, {
+      method: "POST",
+      headers: { "Content-Type": type, ...(token && { Authorization: `Bearer ${token}` }) },
+      body: buf,
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  }
+  const raw = (path) => fetch(base.replace(/\/api$/, "") + path);
+
   const count = (sql, ...args) => db.prepare(sql).get(...args).n;
 
   return {
@@ -73,6 +85,8 @@ export async function startServer({ clock } = {}) {
     listingInput,
     createListing,
     requestBuy,
+    upload,
+    raw,
     count,
     close: () => new Promise((ok) => server.close(ok)),
   };
