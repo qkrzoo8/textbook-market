@@ -1,7 +1,7 @@
 // 교재 표지 찾기: 카카오(Daum) 책 검색 → 결과가 없거나 키가 없으면 Google Books.
 // 표지는 서버가 정해진 이미지 주소에서만 내려받아 사진으로 저장한다(임의 주소 요청 방지).
 import { ApiError } from "./errors.js";
-import { MAX_PHOTO_BYTES, MAX_PHOTOS, sniffImage } from "./photos.js";
+import { MAX_PHOTO_BYTES, sniffImage } from "./photos.js";
 import { now } from "./db.js";
 
 const COVER_HOSTS = new Set([
@@ -127,7 +127,7 @@ export async function attachMissingCovers(db, books, { log = () => {} } = {}) {
       const mime = sniffImage(buf);
       if (!mime) throw new Error("이미지가 아님");
       // 그사이 판매자가 사진을 올렸으면 건너뛴다
-      if (count.get(l.id).n > 0 || count.get(l.id).n >= MAX_PHOTOS) continue;
+      if (count.get(l.id).n > 0) continue;
       insert.run(l.id, mime, buf.length, buf, now());
       added++;
       log(`✓ ${l.title} ← ${items[0].title}`);

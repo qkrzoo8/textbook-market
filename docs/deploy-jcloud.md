@@ -81,6 +81,8 @@ echo 'KAKAO_REST_API_KEY=<복사한 키>' >> .env
 sudo systemctl restart textbook-market
 ```
 
+이미 올라와 있는 글(시드 교재 포함) 중 사진이 없는 글에는 `npm run covers`로 표지를 한 번에 붙일 수 있습니다. 사진이 있는 글은 건드리지 않고, 다시 실행해도 안전합니다.
+
 키가 없으면 Google Books만으로 찾습니다(호출 한도가 작아 가끔 결과가 비거나 실패할 수 있음). 키는 저장소·채팅에 올리지 않습니다.
 
 ## 4. DB 초기화와 예시 데이터

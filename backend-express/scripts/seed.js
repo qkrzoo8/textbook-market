@@ -6,6 +6,7 @@ import { createUserRepo } from "../src/users.js";
 import { createMarket } from "../src/market.js";
 import { createReports } from "../src/reports.js";
 import { createReviews } from "../src/reviews.js";
+import { createBooks, attachMissingCovers } from "../src/books.js";
 
 const password = process.env.SEED_PASSWORD;
 if (!password || password.length < 8 || password.startsWith("REPLACE")) {
@@ -53,3 +54,10 @@ const first = db.prepare("SELECT id FROM listings ORDER BY id LIMIT 1").get();
 createReports(db).create(first.id, { reason: "OTHER", detail: "가격이 너무 낮아 확인 부탁드려요" }, buyer2);
 // 관리자 계정 생성 확인용 출력
 console.log("시드 완료:", [admin, seller, buyer, buyer2].map((u) => `${u.email}(${u.role})`).join(", "));
+
+// 시연 교재에 실제 표지 붙이기 (인터넷이 안 되거나 못 찾으면 건너뛴다. 나중에 npm run covers 로 다시 가능)
+if (process.env.SEED_COVERS !== "0") {
+  const books = createBooks({ kakaoKey: process.env.KAKAO_REST_API_KEY || "" });
+  const { added, checked } = await attachMissingCovers(db, books);
+  console.log(`표지: ${checked}권 중 ${added}권에 붙임`);
+}

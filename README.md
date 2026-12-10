@@ -82,7 +82,7 @@ npm start
 | `HOST` / `PORT` | 서버 주소. 배포 시 `HOST=0.0.0.0` | `127.0.0.1` / `8000` |
 | `SEED_PASSWORD` | `npm run seed`로 만드는 시연 계정의 공통 비밀번호 | - |
 | `ACCESS_LOG` | 요청 기록 출력 (`0`이면 끔) | `1` |
-| `KAKAO_REST_API_KEY` | 표지 찾기용 카카오 REST API 키. 비우면 Google Books만 사용 | (비움) |
+| `KAKAO_REST_API_KEY` | 표지 찾기용 카카오 REST API 키. 비우면 Google Books만 사용. 사진 없는 기존 글에는 `npm run covers`로 표지를 붙임 | (비움) |
 | `STATIC_DIR` | 빌드된 화면 위치 (보통 변경 불필요) | `../../frontend-vue/dist` |
 
 ## 단과대학·과목 데이터

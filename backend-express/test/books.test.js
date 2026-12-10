@@ -113,3 +113,34 @@ test("책 검색 서비스에 연결이 안 되면 502", async () => {
   assert.equal(r.status, 502);
   assert.equal(r.body.code, "BOOK_SEARCH_FAILED");
 });
+
+test("표지 붙이기 작업: 사진 없는 글에만 첫 검색 결과 표지를 붙이고, 못 찾으면 건너뛴다", async () => {
+  const { attachMissingCovers, createBooks } = await import("../src/books.js");
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    if (u.hostname === "dapi.kakao.com") {
+      const q = u.searchParams.get("query");
+      const docs = q.startsWith("운영체제") ? [kakaoDoc] : [];
+      return new Response(JSON.stringify({ documents: docs }));
+    }
+    if (u.hostname === "www.googleapis.com") return new Response(JSON.stringify({ items: [] }));
+    return new Response(PNG);
+  };
+  t = await startServer();
+  const seller = await t.signup("seller@test.kr", "판매자");
+  const os = await t.createListing(seller.token, { title: "운영체제 10판" });
+  const unknown = await t.createListing(seller.token, { title: "세상에 없는 책" });
+  const withPhoto = await t.createListing(seller.token, { title: "운영체제 9판" });
+  await t.upload(seller.token, withPhoto.id, PNG);
+
+  const logs = [];
+  const r = await attachMissingCovers(t.db, createBooks({ kakaoKey: "k", fetchImpl }), { log: (m) => logs.push(m) });
+  assert.deepEqual(r, { checked: 2, added: 1 });
+  const photos = (id) => t.count("SELECT COUNT(*) n FROM listing_photos WHERE listing_id=?", id);
+  assert.equal(photos(os.id), 1);
+  assert.equal(photos(unknown.id), 0);
+  assert.equal(photos(withPhoto.id), 1);
+  assert.ok(logs.some((m) => m.includes("세상에 없는 책")));
+  // 다시 돌려도 이미 붙인 글은 건드리지 않는다
+  assert.deepEqual(await attachMissingCovers(t.db, createBooks({ kakaoKey: "k", fetchImpl })), { checked: 1, added: 0 });
+});
