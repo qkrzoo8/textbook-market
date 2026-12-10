@@ -20,15 +20,17 @@ export const newIdempotencyKey = () =>
 
 export async function request(path, { method = "GET", body, headers = {} } = {}) {
   let response;
+  // 사진(Blob)은 JSON 으로 감싸지 않고 파일 그대로 보낸다
+  const isFile = typeof Blob !== "undefined" && body instanceof Blob;
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers: {
-        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(body !== undefined && { "Content-Type": isFile ? body.type || "application/octet-stream" : "application/json" }),
         ...(session.accessToken && { Authorization: `Bearer ${session.accessToken}` }),
         ...headers,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || isFile ? body : JSON.stringify(body),
     });
   } catch {
     throw Object.assign(new Error("서버에 연결할 수 없습니다. 네트워크를 확인하세요."), { status: 0 });
@@ -96,6 +98,8 @@ export const api = {
   myFavorites: () => request("/me/favorites"),
   myListings: () => request("/me/listings"),
   myRequests: () => request("/me/requests"),
+  uploadPhoto: (id, file) => request(`/listings/${id}/photos`, { method: "POST", body: file }),
+  deletePhoto: (id, pid) => request(`/listings/${id}/photos/${pid}`, { method: "DELETE" }),
   messages: (rid) => request(`/requests/${rid}/messages`),
   sendMessage: (rid, body) => request(`/requests/${rid}/messages`, { method: "POST", body: { body } }),
   review: (rid, rating, comment) => request(`/requests/${rid}/review`, { method: "POST", body: { rating, comment } }),
