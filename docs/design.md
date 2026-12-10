@@ -14,7 +14,9 @@
 
 ## 2. 교재 분류
 
-교재는 **단과대학**(colleges 테이블)과 **구분**(`GENERAL` 교양 / `MAJOR` 전공 / `ELECTIVE` 일반선택)을 필수로 가지며, 전공이면 학과를 적을 수 있습니다. 목록 화면은 단과대학 선택 → 구분 탭 순서로 좁혀 갑니다 (`#/c/ENG/MAJOR`). 단과대학 카드에는 판매중·숨김 아닌 교재 수를 구분별로 집계해 보여줍니다 (`GET /api/colleges`).
+교재는 **구분**(`GENERAL` 교양 / `MAJOR` 전공 / `ELECTIVE` 일반선택)을 필수로 가집니다. 교양은 모든 학과 공통이라 **단과대학을 저장하지 않고**(college_id NULL, 학과 빈 값), 전공·일반선택은 **단과대학**(colleges 테이블)이 필수이며 전공이면 학과를 적을 수 있습니다. 이 규칙은 등록·수정 모두 서버의 `placement()` 한 곳에서 정하고, 예전 DB에 단과대학이 붙어 있던 교양 교재는 시작 시 마이그레이션이 비웁니다.
+
+목록 화면은 구분 → (전공·일반선택만) 단과대학 순서로 좁혀 갑니다: 첫 화면 `#/` 구분 카드(`GET /api/categories`) → 교양은 `#/all/GENERAL`, 전공은 `#/k/MAJOR` 단과대학 카드(`GET /api/colleges`의 구분별 수) → `#/c/ENG/MAJOR`. 교양 과목 바로가기는 단과대학과 무관하게 과목명으로 묶습니다.
 
 과목은 `backend-express/seed/courses.csv`(단과대학 코드, 구분, 학과, 과목명)에서 서버 시작 시 읽어 `courses` 테이블에 없는 것만 추가합니다. 판매 등록 화면에서 학과·과목명을 자동완성으로 추천하고, 목록 화면에서는 판매중 교재가 있는 과목을 바로가기 칩으로 보여줍니다. 현재 CSV는 단과대학별 대표 과목 358개이며 전북대 공식 전체 교과목 목록은 아닙니다(학교 홈페이지는 학과마다 형식이 달라 일괄 수집하지 못함). CSV에 줄을 추가하면 확장됩니다.
 
@@ -305,7 +307,8 @@ erDiagram
 | POST | `/api/me/password` | 필요 | 비밀번호 변경 `{currentPassword, newPassword}` → 204 |
 | GET | `/api/me/listings` | 필요 | 내 판매글 |
 | GET | `/api/me/requests` | 필요 | 내 구매 요청 |
-| GET | `/api/colleges` | - | 단과대학 목록과 판매중 교재 수(구분별) |
+| GET | `/api/categories` | - | 교양·전공·일반선택별 판매중 교재 수 |
+| GET | `/api/colleges` | - | 단과대학 목록과 판매중 교재 수(전공·일반선택별) |
 | GET | `/api/colleges/:code/departments` | - | 단과대학의 학과 목록 |
 | GET | `/api/courses?college=&category=&department=&q=` | - | 과목 검색 (판매중 교재 수 포함) |
 | GET | `/api/listings?q=&status=&college=&category=&course=&minPrice=&maxPrice=&sort=&page=&size=` | 선택 | 목록. `sort`=latest·price_asc·price_desc·popular, `size` 최대 50, 전체 개수는 `X-Total-Count` 헤더 (관리자는 `includeHidden=1`) |
