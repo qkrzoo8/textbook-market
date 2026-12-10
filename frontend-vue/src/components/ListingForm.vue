@@ -30,13 +30,13 @@ watch(
 watch(
   () => [form.college, form.category, form.department],
   async ([college, category, department]) => {
-    if (!college) return (courseOptions.value = []);
+    // 교양은 단과대학과 무관하므로 단과대학 없이 과목을 불러온다
+    const general = category === "GENERAL";
+    if (!general && !college) return (courseOptions.value = []);
     const list = await api
-      .courses({ college, category, department: category === "MAJOR" ? department : "" })
+      .courses({ college: general ? "" : college, category, department: category === "MAJOR" ? department : "" })
       .catch(() => []);
-    // 교양은 공통·기타 과목도 함께 추천
-    const common = category === "GENERAL" && college !== "ETC" ? await api.courses({ college: "ETC", category }).catch(() => []) : [];
-    courseOptions.value = [...new Set([...list, ...common].map((c) => c.name))];
+    courseOptions.value = [...new Set(list.map((c) => c.name))];
   },
 );
 const ready = ref(!props.id);
@@ -103,8 +103,9 @@ const key = newIdempotencyKey();
 onMounted(async () => {
   colleges.value = await api.colleges().catch(() => []);
   // 목록에서 단과대학을 고른 상태로 왔다면 미리 채운다
-  const pre = new URLSearchParams(location.hash.split("?")[1] || "").get("college");
-  if (pre && !props.id) form.college = pre;
+  const pre = new URLSearchParams(location.hash.split("?")[1] || "");
+  if (!props.id && pre.get("college")) form.college = pre.get("college");
+  if (!props.id && CATEGORY_LABEL[pre.get("category")]) form.category = pre.get("category");
   if (!props.id) return;
   fetchData(async () => {
     const l = await api.listing(props.id);
@@ -126,7 +127,13 @@ onMounted(async () => {
 });
 
 function save() {
-  const input = { ...form, price: Number(form.price), department: form.category === "MAJOR" ? form.department : "" };
+  const general = form.category === "GENERAL";
+  const input = {
+    ...form,
+    price: Number(form.price),
+    college: general ? "" : form.college,
+    department: form.category === "MAJOR" ? form.department : "",
+  };
   run(async () => {
     const result = props.id ? await api.updateListing(props.id, input) : await api.createListing(input, key);
     // 새 등록이면 골라 둔 사진을 이어서 올린다. 일부가 실패해도 글은 등록된 상태로 이동한다.
@@ -161,20 +168,19 @@ function save() {
     <form @submit.prevent="save">
       <label>교재명 *<input v-model="form.title" required maxlength="100" /></label>
       <CoverSearch :initial="form.title" :disabled="ui.busy" @pick="pickCover" />
-      <div class="two">
-        <label>단과대학 *
-          <select v-model="form.college" required>
-            <option value="" disabled>선택하세요</option>
-            <option v-for="c in colleges" :key="c.code" :value="c.code">{{ c.name }}</option>
-          </select>
+      <fieldset class="segmented">
+        <legend>구분 *</legend>
+        <label v-for="(label, k) in CATEGORY_LABEL" :key="k" :class="{ on: form.category === k }">
+          <input type="radio" name="category" :value="k" v-model="form.category" />{{ label }}
         </label>
-        <fieldset class="segmented">
-          <legend>구분 *</legend>
-          <label v-for="(label, k) in CATEGORY_LABEL" :key="k" :class="{ on: form.category === k }">
-            <input type="radio" name="category" :value="k" v-model="form.category" />{{ label }}
-          </label>
-        </fieldset>
-      </div>
+      </fieldset>
+      <p v-if="form.category === 'GENERAL'" class="muted">교양 교재는 단과대학과 상관없이 한곳에 모여 보입니다.</p>
+      <label v-else>단과대학 *
+        <select v-model="form.college" required>
+          <option value="" disabled>선택하세요</option>
+          <option v-for="c in colleges" :key="c.code" :value="c.code">{{ c.name }}</option>
+        </select>
+      </label>
       <label v-if="form.category === 'MAJOR'">학과
         <input v-model="form.department" maxlength="40" list="department-options" placeholder="목록에서 고르거나 직접 입력" />
         <datalist id="department-options"><option v-for="d in departments" :key="d" :value="d" /></datalist>
