@@ -4,6 +4,7 @@ import { api, newIdempotencyKey, CONDITION_LABEL, CATEGORY_LABEL, won } from "..
 import { ui, run, go, fetchData, notify } from "../ui";
 import { shrinkImage } from "../image";
 import PhotoPicker from "./PhotoPicker.vue";
+import CoverSearch from "./CoverSearch.vue";
 
 const props = defineProps({ id: { type: Number, default: undefined } });
 const form = reactive({
@@ -43,8 +44,10 @@ const ready = ref(!props.id);
 // 사진: 수정 화면에서는 고르는 즉시 올리고, 새 등록에서는 등록이 끝난 뒤 한꺼번에 올린다
 const saved = ref([]); // 서버에 있는 사진 { id, url }
 const pending = ref([]); // 아직 안 올린 사진 { key, blob, url }
+const cover = ref(null); // 새 등록에서 고른 실제 표지 { url } — 등록 후 맨 먼저 저장해 대표 사진이 된다
 let seq = 0;
 const shown = computed(() => [
+  ...(cover.value ? [{ key: "cover", url: cover.value.url, label: "실제 표지" }] : []),
   ...saved.value.map((p, i) => ({ key: `s${p.id}`, url: p.url, label: `사진 ${i + 1}` })),
   ...pending.value.map((p, i) => ({ key: p.key, url: p.url, label: `새 사진 ${saved.value.length + i + 1}` })),
 ]);
@@ -68,7 +71,20 @@ async function addPhotos(files) {
       for (const blob of blobs) saved.value.push(await api.uploadPhoto(props.id, blob));
     }, "사진을 올렸습니다.");
 }
+// 표지를 고르면 비어 있는 저자 칸도 채운다
+function pickCover(b) {
+  if (!form.author && b.authors.length) form.author = b.authors.join(", ").slice(0, 60);
+  if (!props.id) {
+    if (!cover.value && shown.value.length >= 5) return notify("사진은 5장까지입니다. 하나를 지운 뒤 표지를 고르세요.", "error");
+    cover.value = { url: b.thumbnail };
+    return;
+  }
+  run(async () => {
+    saved.value.push(await api.setCover(props.id, b.thumbnail));
+  }, "표지를 사진으로 저장했습니다.");
+}
 function removePhoto(key) {
+  if (key === "cover") return void (cover.value = null);
   if (key.startsWith("p")) {
     const i = pending.value.findIndex((p) => p.key === key);
     URL.revokeObjectURL(pending.value[i].url);
@@ -115,6 +131,14 @@ function save() {
     const result = props.id ? await api.updateListing(props.id, input) : await api.createListing(input, key);
     // 새 등록이면 골라 둔 사진을 이어서 올린다. 일부가 실패해도 글은 등록된 상태로 이동한다.
     let failed = 0;
+    if (cover.value) {
+      try {
+        await api.setCover(result.id, cover.value.url);
+      } catch {
+        failed++;
+      }
+      cover.value = null;
+    }
     while (pending.value.length) {
       const p = pending.value[0];
       try {
@@ -136,6 +160,7 @@ function save() {
     <h1>{{ id ? "판매 정보 수정" : "교재 판매 등록" }}</h1>
     <form @submit.prevent="save">
       <label>교재명 *<input v-model="form.title" required maxlength="100" /></label>
+      <CoverSearch :initial="form.title" :disabled="ui.busy" @pick="pickCover" />
       <div class="two">
         <label>단과대학 *
           <select v-model="form.college" required>

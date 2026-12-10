@@ -350,3 +350,4 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .cover-results button:hover { border-color: #2455ad; }
 .cover-results img { width: 44px; height: 64px; object-fit: cover; border-radius: 4px; flex: none; }
 .cover-results span { display: flex; flex-direction: column; }
+.cover-panel .row button { white-space: nowrap; flex: none; }
