@@ -33,16 +33,23 @@ async function session(email) {
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${n}.png`, fullPage: true });
 
 try {
-  // 1. 단과대학 → 전공 탭
+  // 1. 교양 · 전공 · 일반선택 → (교양은 바로 목록) / 전공 → 단과대학
   const buyer = await session("buyer2@book.test");
   await buyer.goto(B);
+  await buyer.waitForSelector(".category");
+  await shot(buyer, "01_구분");
+  await buyer.click(".category.general");
+  await buyer.waitForSelector(".item");
+  await shot(buyer, "01b_교양");
+  step("교양 → 단과대학 없이 목록");
+  await buyer.goto(B);
+  await buyer.click(".category.major");
   await buyer.waitForSelector(".college");
-  await shot(buyer, "01_단과대학");
+  await shot(buyer, "01c_전공_단과대학");
   await buyer.click("text=공과대학");
-  await buyer.click("button.tab:has-text('전공')");
   await buyer.waitForSelector(".item");
   await shot(buyer, "02_공과대학_전공");
-  step("단과대학 → 전공 목록");
+  step("전공 → 단과대학 → 목록");
 
   // 2. 구매 요청
   await buyer.click("text=자료구조 (C언어판)");
@@ -96,6 +103,7 @@ try {
   const photo = await seller.screenshot({ clip: { x: 0, y: 0, width: 640, height: 480 } });
   await seller.goto(B + "#/sell");
   await seller.fill("label:has-text('교재명') input", "사진 붙인 운영체제");
+  await seller.click("fieldset.segmented label:has-text('전공')");
   await seller.selectOption("select >> nth=0", "ENG");
   await seller.setInputFiles(".photo-add input", { name: "book.png", mimeType: "image/png", buffer: photo });
   await seller.waitForSelector(".photo-grid img");
