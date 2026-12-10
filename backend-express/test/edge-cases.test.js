@@ -106,3 +106,18 @@ test("예약중인 교재는 판매 중지할 수 없다 (409, 먼저 예약 해
   assert.equal((await t.call("GET", `/listings/${l.id}`)).body.status, "RESERVED");
   assert.equal(t.count("SELECT COUNT(*) n FROM purchase_requests WHERE id=? AND status='ACCEPTED'", req.body.id), 1);
 });
+
+test("삭제: 찜·가격 인하 알림이 있는 글도 지워지고, 신고 기록이 있으면 409", async () => {
+  const l = await t.createListing(seller.token, { title: "찜된 글 삭제", price: 20000 });
+  await t.call("PUT", `/listings/${l.id}/favorite`, { token: buyer.token });
+  await t.call("PUT", `/listings/${l.id}`, { token: seller.token, body: t.listingInput({ title: "찜된 글 삭제", price: 15000 }) });
+  assert.equal((await t.call("DELETE", `/listings/${l.id}`, { token: seller.token })).status, 204);
+  assert.equal(t.count("SELECT COUNT(*) n FROM favorites WHERE listing_id=?", l.id), 0);
+  assert.ok(t.count("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND type='PRICE_DROP'", buyer.user.id) >= 1);
+
+  const reported = await t.createListing(seller.token, { title: "신고된 글" });
+  await t.call("POST", `/listings/${reported.id}/reports`, { token: other.token, body: { reason: "SPAM", detail: "" } });
+  const r = await t.call("DELETE", `/listings/${reported.id}`, { token: seller.token });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.code, "HAS_REPORTS");
+});

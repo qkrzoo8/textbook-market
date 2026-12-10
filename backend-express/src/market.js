@@ -345,9 +345,14 @@ export function createMarket(db) {
       const n = db.prepare("SELECT COUNT(*) AS n FROM purchase_requests WHERE listing_id = ?").get(id).n;
       if (n > 0)
         throw new ApiError(409, "HAS_REQUESTS", "구매 요청 기록이 있는 교재는 삭제할 수 없습니다. 판매 중지를 사용하세요.");
+      if (db.prepare("SELECT COUNT(*) AS n FROM reports WHERE listing_id = ?").get(id).n > 0)
+        throw new ApiError(409, "HAS_REPORTS", "신고 기록이 있는 교재는 삭제할 수 없습니다. 판매 중지를 사용하세요.");
       transaction(db, () => {
         db.prepare("DELETE FROM listing_events WHERE listing_id = ?").run(id);
         db.prepare("DELETE FROM listing_photos WHERE listing_id = ?").run(id);
+        // 찜은 함께 지우고, 이미 보낸 알림은 남기되 글 연결만 끊는다 (외래 키 오류 방지)
+        db.prepare("DELETE FROM favorites WHERE listing_id = ?").run(id);
+        db.prepare("UPDATE notifications SET listing_id = NULL WHERE listing_id = ?").run(id);
         mustChange(db.prepare("DELETE FROM listings WHERE id = ? AND status = 'ON_SALE'").run(id), "삭제할 수 없는 상태입니다.");
       });
     },
