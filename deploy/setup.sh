@@ -31,7 +31,7 @@ if [ ! -f "$ENV_FILE" ]; then
   echo "▶ .env 생성"
   read -rsp "시연 계정 공통 비밀번호(8자 이상): " SEED_PW; echo
   [ "${#SEED_PW}" -ge 8 ] || { echo "8자 이상이어야 합니다."; exit 1; }
-  read -rp "서버 포트 [8000]: " PORT; PORT="${PORT:-8000}"
+  read -rp "서버 포트 (외부에서 이 인스턴스의 80번으로 들어오면 80) [8000]: " PORT; PORT="${PORT:-8000}"
   cat > "$ENV_FILE" <<ENV
 JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
 JWT_ISSUER=webservice-class
