@@ -13,12 +13,12 @@
 | 항목 | 값 |
 | --- | --- |
 | 사양 | student.medium (vCPU 4, RAM 4GiB), ubuntu 24.04 |
-| 내부 IP | 10.0.2.147 |
-| SSH | 내부 7777 → `s.jedutools.io:12147` (`ssh -i 키파일.pem -p 12147 ubuntu@s.jedutools.io`) |
-| 웹 서비스 | 내부 80 → `s.jedutools.io:22147` (`.env`의 `PORT=80`) |
-| 그 외 열린 포트 | 443 → 32147, 3000 → 42147, 8080 → 52147 (사용 안 함) |
+| 내부 IP | 10.0.1.47 |
+| SSH | 내부 7777 → `s.jedutools.io:11047` (`ssh -i 키파일.pem -p 11047 ubuntu@s.jedutools.io`) |
+| 웹 서비스 | 내부 80 → `s.jedutools.io:21047` (`.env`의 `PORT=80`) |
+| 그 외 열린 포트 | 443 → 31047, 3000 → 41047, 8080 → 51047 (사용 안 함) |
 
-서비스 주소: **http://s.jedutools.io:22147/**
+서비스 주소: **http://s.jedutools.io:21047/**
 
 내부 80번은 1024 미만 포트라 일반 계정으로 열 수 없지만, systemd 서비스에 `AmbientCapabilities=CAP_NET_BIND_SERVICE`를 넣어 root 없이 실행합니다.
 
