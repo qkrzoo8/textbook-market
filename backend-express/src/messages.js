@@ -3,6 +3,7 @@
 import { ApiError } from "./errors.js";
 import { transaction, now } from "./db.js";
 import { createNotifications } from "./notifications.js";
+import { failpoint } from "./failpoints.js";
 
 const OPEN = new Set(["PENDING", "ACCEPTED"]);
 
@@ -52,6 +53,7 @@ export function createMessages(db) {
       if (!OPEN.has(r.status)) throw new ApiError(409, "INVALID_STATE", "끝난 요청에는 쪽지를 보낼 수 없습니다.");
       return transaction(db, () => {
         const id = Number(insert.run(requestId, user.id, body, now()).lastInsertRowid);
+        failpoint("message.afterInsert");
         const to = user.id === r.buyer_id ? r.seller_id : r.buyer_id;
         const preview = body.length > 30 ? `${body.slice(0, 30)}…` : body;
         notes.push(to, "MESSAGE", r.listing_id, `${user.name}님의 쪽지 (「${r.title}」): ${preview}`);
