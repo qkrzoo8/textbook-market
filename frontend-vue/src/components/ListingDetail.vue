@@ -10,6 +10,7 @@ import RequestChat from "./RequestChat.vue";
 const props = defineProps({ id: { type: Number, required: true } });
 const listing = ref(null);
 const requests = ref([]);
+const photoIndex = ref(0);
 // 판매자가 쪽지 창을 연 요청 id
 const openChats = ref(new Set());
 function toggleChat(id) {
@@ -31,6 +32,7 @@ const myActive = computed(() =>
 
 async function load() {
   listing.value = await api.listing(props.id);
+  if (photoIndex.value >= (listing.value.photos?.length || 0)) photoIndex.value = 0;
   events.value = await api.events(props.id);
   requests.value = me.value ? await api.requests(props.id) : [];
 }
@@ -105,6 +107,24 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
         <span v-else class="muted"><small>♥ {{ listing.favoriteCount }}</small></span>
         <button class="secondary small" type="button" @click="copyLink">링크 복사</button>
       </div>
+      <figure v-if="listing.photos?.length" class="gallery">
+        <a :href="listing.photos[photoIndex]?.url" target="_blank" rel="noopener">
+          <img :src="listing.photos[photoIndex]?.url" :alt="`${listing.title} 사진 ${photoIndex + 1}`" />
+        </a>
+        <figcaption v-if="listing.photos.length > 1" class="thumbs">
+          <button
+            v-for="(p, i) in listing.photos"
+            :key="p.id"
+            type="button"
+            :class="{ on: i === photoIndex }"
+            :aria-label="`사진 ${i + 1} 보기`"
+            :aria-pressed="i === photoIndex"
+            @click="photoIndex = i"
+          >
+            <img :src="p.url" alt="" />
+          </button>
+        </figcaption>
+      </figure>
       <h1>{{ listing.title }}</h1>
       <p class="price big">{{ won(listing.price) }}</p>
       <dl class="facts">

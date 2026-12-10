@@ -135,6 +135,10 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
   </p>
   <div class="cards">
     <a v-for="l in items" :key="l.id" :href="`#/listings/${l.id}`" :class="['item', l.status.toLowerCase()]">
+      <div class="thumb">
+        <img v-if="l.thumbnailUrl" :src="l.thumbnailUrl" alt="" loading="lazy" />
+        <span v-else aria-hidden="true">📚</span>
+      </div>
       <div class="row"><StatusBadge :status="l.status" /><span class="price">{{ won(l.price) }}</span></div>
       <h3>{{ l.title }}</h3>
       <p class="muted">
