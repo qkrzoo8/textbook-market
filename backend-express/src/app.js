@@ -8,6 +8,7 @@ import { createIdempotency } from "./idempotency.js";
 import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
 import { createReviews } from "./reviews.js";
 import { createMessages } from "./messages.js";
+import { createPhotos, MAX_PHOTO_BYTES } from "./photos.js";
 import { createCourses } from "./courses.js";
 import { createNotifications } from "./notifications.js";
 import { createFavorites } from "./favorites.js";
@@ -35,6 +36,7 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) 
   const reports = createReports(db);
   const reviews = createReviews(db);
   const messages = createMessages(db);
+  const photos = createPhotos(db);
   const courses = createCourses(db);
   const notifications = createNotifications(db);
   const favorites = createFavorites(db);
@@ -244,6 +246,24 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) 
     res.json(market.listByIds(favorites.listingIds(user.id), user));
   });
 
+  // ---------- 교재 사진 ----------
+  // 본문에 사진 파일을 그대로 보낸다 (multipart 대신 한 장씩). 형식은 서비스에서 파일 내용으로 확인.
+  const rawPhoto = express.raw({ type: () => true, limit: MAX_PHOTO_BYTES });
+  api.post("/listings/:id/photos", (req, res, next) => {
+    auth.currentUser(req); // 로그인하지 않았으면 본문을 읽기 전에 401
+    next();
+  }, rawPhoto, (req, res) => {
+    res.status(201).json(photos.add(idParam(req.params.id), req.body, auth.currentUser(req)));
+  });
+  api.delete("/listings/:id/photos/:photoId", (req, res) => {
+    photos.remove(idParam(req.params.id), idParam(req.params.photoId), auth.currentUser(req));
+    res.status(204).end();
+  });
+  api.get("/photos/:id", (req, res) => {
+    const p = photos.get(idParam(req.params.id));
+    res.set({ "Content-Type": p.mime, "Cache-Control": "public, max-age=86400" }).send(Buffer.from(p.data));
+  });
+
   // ---------- 쪽지 ----------
   api.get("/requests/:id/messages", (req, res) =>
     res.json(messages.list(idParam(req.params.id), auth.currentUser(req))),
@@ -330,6 +350,9 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) 
 
   // 오류 응답 형식 { code, message } 는 과제 2와 동일하게 유지
   app.use((error, req, res, next) => {
+    // 본문이 너무 크면(JSON 64KB, 사진 5MB) body-parser 가 entity.too.large 를 던진다
+    if (error.type === "entity.too.large")
+      error = new ApiError(413, "PAYLOAD_TOO_LARGE", "보낸 내용이 너무 큽니다. 사진은 한 장에 5MB까지입니다.");
     const status =
       error instanceof ApiError ? error.status : error.type === "entity.parse.failed" ? 400 : 500;
     if (status === 500) console.error(error);
