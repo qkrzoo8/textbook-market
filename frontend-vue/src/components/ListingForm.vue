@@ -1,7 +1,9 @@
 <script setup>
-import { reactive, ref, onMounted, watch } from "vue";
+import { reactive, ref, computed, onMounted, onUnmounted, watch } from "vue";
 import { api, newIdempotencyKey, CONDITION_LABEL, CATEGORY_LABEL, won } from "../api";
-import { ui, run, go, fetchData } from "../ui";
+import { ui, run, go, fetchData, notify } from "../ui";
+import { shrinkImage } from "../image";
+import PhotoPicker from "./PhotoPicker.vue";
 
 const props = defineProps({ id: { type: Number, default: undefined } });
 const form = reactive({
@@ -37,6 +39,48 @@ watch(
   },
 );
 const ready = ref(!props.id);
+
+// 사진: 수정 화면에서는 고르는 즉시 올리고, 새 등록에서는 등록이 끝난 뒤 한꺼번에 올린다
+const saved = ref([]); // 서버에 있는 사진 { id, url }
+const pending = ref([]); // 아직 안 올린 사진 { key, blob, url }
+let seq = 0;
+const shown = computed(() => [
+  ...saved.value.map((p, i) => ({ key: `s${p.id}`, url: p.url, label: `사진 ${i + 1}` })),
+  ...pending.value.map((p, i) => ({ key: p.key, url: p.url, label: `새 사진 ${saved.value.length + i + 1}` })),
+]);
+onUnmounted(() => pending.value.forEach((p) => URL.revokeObjectURL(p.url)));
+
+async function addPhotos(files) {
+  const blobs = [];
+  for (const f of files) {
+    try {
+      blobs.push(await shrinkImage(f));
+    } catch (e) {
+      notify(e.message, "error");
+    }
+  }
+  if (!props.id) {
+    for (const blob of blobs) pending.value.push({ key: `p${++seq}`, blob, url: URL.createObjectURL(blob) });
+    return;
+  }
+  if (blobs.length)
+    run(async () => {
+      for (const blob of blobs) saved.value.push(await api.uploadPhoto(props.id, blob));
+    }, "사진을 올렸습니다.");
+}
+function removePhoto(key) {
+  if (key.startsWith("p")) {
+    const i = pending.value.findIndex((p) => p.key === key);
+    URL.revokeObjectURL(pending.value[i].url);
+    pending.value.splice(i, 1);
+    return;
+  }
+  const id = Number(key.slice(1));
+  run(async () => {
+    await api.deletePhoto(props.id, id);
+    saved.value = saved.value.filter((p) => p.id !== id);
+  }, "사진을 삭제했습니다.");
+}
 // 이 폼 한 번에 대한 키. 버튼을 여러 번 눌러도 교재는 하나만 등록된다.
 const key = newIdempotencyKey();
 
@@ -60,6 +104,7 @@ onMounted(async () => {
       price: l.price,
       description: l.description,
     });
+    saved.value = l.photos || [];
     ready.value = true;
   }).then((ok) => !ok && go(`/listings/${props.id}`));
 });
@@ -67,8 +112,21 @@ onMounted(async () => {
 function save() {
   const input = { ...form, price: Number(form.price), department: form.category === "MAJOR" ? form.department : "" };
   run(async () => {
-    const saved = props.id ? await api.updateListing(props.id, input) : await api.createListing(input, key);
-    go(`/listings/${saved.id}`);
+    const result = props.id ? await api.updateListing(props.id, input) : await api.createListing(input, key);
+    // 새 등록이면 골라 둔 사진을 이어서 올린다. 일부가 실패해도 글은 등록된 상태로 이동한다.
+    let failed = 0;
+    while (pending.value.length) {
+      const p = pending.value[0];
+      try {
+        await api.uploadPhoto(result.id, p.blob);
+      } catch {
+        failed++;
+      }
+      URL.revokeObjectURL(p.url);
+      pending.value.shift();
+    }
+    go(`/listings/${result.id}`);
+    if (failed) throw new Error(`등록은 되었지만 사진 ${failed}장을 올리지 못했습니다. 수정 화면에서 다시 올려주세요.`);
   }, props.id ? "판매 정보를 수정했습니다." : "판매 등록을 완료했습니다.");
 }
 </script>
@@ -118,6 +176,7 @@ function save() {
         >설명<textarea v-model="form.description" maxlength="2000" placeholder="필기 여부, 거래 장소 등"></textarea>
         <small class="muted counter">{{ form.description.length }} / 2000</small>
       </label>
+      <PhotoPicker :photos="shown" :disabled="ui.busy" @add="addPhotos" @remove="removePhoto" />
       <div class="actions">
         <button :disabled="ui.busy">{{ id ? "수정 저장" : "등록하기" }}</button>
         <a class="button secondary" :href="id ? `#/listings/${id}` : '#/'">취소</a>
