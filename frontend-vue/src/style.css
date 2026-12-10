@@ -340,3 +340,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .gallery .thumbs button { padding: 0; border: 2px solid transparent; border-radius: 8px; background: none; width: 64px; height: 64px; overflow: hidden; }
 .gallery .thumbs button.on { border-color: #2455ad; }
 .gallery .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 표지 찾기 */
+.cover-search { margin: 6px 0 4px; }
+.cover-panel { margin-top: 8px; border: 1px solid #e5e9f0; border-radius: 10px; padding: 10px; background: #f8fafd; }
+.cover-panel .row input { margin: 0; }
+.cover-results { list-style: none; padding: 0; margin: 8px 0 0; max-height: 320px; overflow-y: auto; }
+.cover-results button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: white; color: inherit; border: 1px solid #e5e9f0; border-radius: 8px; padding: 6px; margin-bottom: 6px; }
+.cover-results button:hover { border-color: #2455ad; }
+.cover-results img { width: 44px; height: 64px; object-fit: cover; border-radius: 4px; flex: none; }
+.cover-results span { display: flex; flex-direction: column; }
