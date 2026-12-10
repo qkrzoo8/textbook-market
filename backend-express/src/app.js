@@ -7,6 +7,7 @@ import { createMarket, LISTING_STATUS, CATEGORIES } from "./market.js";
 import { createIdempotency } from "./idempotency.js";
 import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
 import { createReviews } from "./reviews.js";
+import { createMessages } from "./messages.js";
 import { createCourses } from "./courses.js";
 import { createNotifications } from "./notifications.js";
 import { createFavorites } from "./favorites.js";
@@ -33,6 +34,7 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) 
   const idempotent = createIdempotency(db);
   const reports = createReports(db);
   const reviews = createReviews(db);
+  const messages = createMessages(db);
   const courses = createCourses(db);
   const notifications = createNotifications(db);
   const favorites = createFavorites(db);
@@ -240,6 +242,16 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) 
   api.get("/me/favorites", (req, res) => {
     const user = auth.currentUser(req);
     res.json(market.listByIds(favorites.listingIds(user.id), user));
+  });
+
+  // ---------- 쪽지 ----------
+  api.get("/requests/:id/messages", (req, res) =>
+    res.json(messages.list(idParam(req.params.id), auth.currentUser(req))),
+  );
+  api.post("/requests/:id/messages", (req, res) => {
+    const user = auth.currentUser(req);
+    const input = parseBody(req.body, { body: { type: "string", required: true, max: 500, label: "쪽지" } });
+    res.status(201).json(messages.send(idParam(req.params.id), input.body, user));
   });
 
   // ---------- 거래 후기 ----------
