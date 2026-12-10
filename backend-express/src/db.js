@@ -137,6 +137,16 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS ix_notifications_user ON notifications(user_id, read_at);
 
+-- 쪽지: 구매 요청 하나에 묶인 판매자·구매자 사이의 메시지
+CREATE TABLE IF NOT EXISTS request_messages (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id  INTEGER NOT NULL REFERENCES purchase_requests(id),
+  sender_id   INTEGER NOT NULL REFERENCES users(id),
+  body        TEXT    NOT NULL CHECK (length(body) BETWEEN 1 AND 500),
+  created_at  TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_request_messages ON request_messages(request_id, id);
+
 -- 찜: 사용자당 교재당 하나
 CREATE TABLE IF NOT EXISTS favorites (
   user_id     INTEGER NOT NULL REFERENCES users(id),
