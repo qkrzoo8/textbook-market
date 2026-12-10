@@ -17,7 +17,8 @@ const LISTING_SELECT = `SELECT l.*, u.name AS seller_name, c.code AS college_cod
        (SELECT COUNT(*) FROM purchase_requests r WHERE r.listing_id = l.id AND r.status = 'PENDING') AS pending_count,
        (SELECT ROUND(AVG(v.rating), 1) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_rating,
        (SELECT COUNT(*) FROM reviews v WHERE v.seller_id = l.seller_id) AS seller_review_count,
-       (SELECT COUNT(*) FROM favorites f WHERE f.listing_id = l.id) AS favorite_count
+       (SELECT COUNT(*) FROM favorites f WHERE f.listing_id = l.id) AS favorite_count,
+       (SELECT MIN(p.id) FROM listing_photos p WHERE p.listing_id = l.id) AS thumb_id
   FROM listings l JOIN users u ON u.id = l.seller_id LEFT JOIN colleges c ON c.id = l.college_id`;
 
 export const CATEGORIES = ["GENERAL", "MAJOR", "ELECTIVE"];
@@ -83,6 +84,7 @@ export function createMarket(db) {
       hiddenReason: isOwner || isAdmin ? row.hidden_reason : undefined,
       pendingCount: row.pending_count,
       favoriteCount: row.favorite_count,
+      thumbnailUrl: row.thumb_id ? `/api/photos/${row.thumb_id}` : null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -236,6 +238,10 @@ export function createMarket(db) {
     getListing(id, viewer) {
       const row = loadListing(id, viewer);
       const listing = shapeListing(row, viewer);
+      listing.photos = db
+        .prepare("SELECT id FROM listing_photos WHERE listing_id = ? ORDER BY id")
+        .all(id)
+        .map((p) => ({ id: p.id, url: `/api/photos/${p.id}` }));
       if (viewer) {
         const mine = db
           .prepare(
@@ -341,6 +347,7 @@ export function createMarket(db) {
         throw new ApiError(409, "HAS_REQUESTS", "구매 요청 기록이 있는 교재는 삭제할 수 없습니다. 판매 중지를 사용하세요.");
       transaction(db, () => {
         db.prepare("DELETE FROM listing_events WHERE listing_id = ?").run(id);
+        db.prepare("DELETE FROM listing_photos WHERE listing_id = ?").run(id);
         mustChange(db.prepare("DELETE FROM listings WHERE id = ? AND status = 'ON_SALE'").run(id), "삭제할 수 없는 상태입니다.");
       });
     },
