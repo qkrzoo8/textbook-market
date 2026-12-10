@@ -71,6 +71,18 @@ SEED_PASSWORD=<시연 계정 공통 비밀번호>
 
 `.env`는 `.gitignore`에 있어 저장소에 올라가지 않습니다. 시연 계정 비밀번호는 LMS 제출란에만 적습니다.
 
+### 표지 찾기용 카카오 키 (선택)
+
+[developers.kakao.com](https://developers.kakao.com) → 내 애플리케이션 → 애플리케이션 추가 → 앱 키(플랫폼 키)의 **REST API 키**를 복사한 뒤, 서버에서:
+
+```bash
+cd ~/textbook-market/backend-express
+echo 'KAKAO_REST_API_KEY=<복사한 키>' >> .env
+sudo systemctl restart textbook-market
+```
+
+키가 없으면 Google Books만으로 찾습니다(호출 한도가 작아 가끔 결과가 비거나 실패할 수 있음). 키는 저장소·채팅에 올리지 않습니다.
+
 ## 4. DB 초기화와 예시 데이터
 
 ```bash

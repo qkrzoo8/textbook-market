@@ -85,6 +85,7 @@ stateDiagram-v2
 | 거래 완료 | `POST /api/listings/:id/complete` | 판매자 | 판매글 `RESERVED`, 수락 요청 존재 | 요청 → `COMPLETED`, 판매글 → `SOLD` | 403, 409 |
 | 사진 올리기 | `POST /api/listings/:id/photos` | 판매자 | `ON_SALE`, JPG·PNG·WebP(파일 내용으로 판단), 장당 5MB, 교재당 5장 | 사진 | 401, 403, 409 `TOO_MANY_PHOTOS`, 413, 415 |
 | 사진 삭제 | `DELETE /api/listings/:id/photos/:photoId` | 판매자 | `ON_SALE`, 그 글의 사진 | 사진 | 403, 404, 409 |
+| 표지 저장 | `POST /api/listings/:id/cover` | 판매자 | `ON_SALE`, 검색 결과의 표지 주소(허용된 이미지 서버만), 사진 5장 미만 | 사진 | 400, 403, 409, 413, 415, 502 |
 | 쪽지 보내기 | `POST /api/requests/:id/messages` | 그 요청의 구매자·판매자 | 요청 `PENDING`·`ACCEPTED`, 글 숨김 아님, 1~500자 | 쪽지 + 상대방 알림 | 400, 403, 404, 409 |
 | 후기 작성 | `POST /api/requests/:id/review` | 해당 요청의 구매자 본인 | 요청 `COMPLETED`, 아직 후기 없음 (`reviews.request_id UNIQUE`) | 후기 | 403, 409 `INVALID_STATE`/`DUPLICATE_REVIEW` |
 | 신고 | `POST /api/listings/:id/reports` | 판매자가 아닌 회원 | 공개된 글, 같은 글에 내 OPEN 신고 없음 | 신고 | 401, 403, 404, 409 `DUPLICATE_REPORT` |
@@ -104,6 +105,8 @@ stateDiagram-v2
 - **쪽지는 요청 단위**: 판매글 전체가 아니라 구매 요청 하나에 묶어, 그 요청의 구매자와 판매자만 보게 했습니다. 따로 채팅방을 만들지 않아도 "누구와의 대화인가"가 요청으로 정해지고, 권한 검사도 요청의 당사자 확인 하나로 끝납니다. 끝난 요청(완료·거절·취소)에는 새 쪽지를 보낼 수 없고 기록은 남습니다.
 - **사진은 DB(BLOB)에 저장**: 파일로 두면 글 삭제·백업 때 파일과 DB가 어긋날 수 있어, 사진을 DB 행으로 저장했습니다. 글 삭제와 같은 트랜잭션에서 지워지고 `VACUUM INTO` 백업에도 함께 들어갑니다. 대신 용량을 아끼려고 화면에서 긴 변 1600px JPEG로 줄여 올립니다(보통 수백 KB).
 - **사진 형식은 내용으로 판단**: `Content-Type`이나 파일 이름은 바꿔 보낼 수 있으므로 파일 앞부분(JPEG `FF D8 FF`, PNG 시그니처, `RIFF….WEBP`)을 보고 판단하고, 응답에는 저장한 형식과 `nosniff`를 붙입니다.
+- **표지는 서버가 정해진 곳에서만 내려받음**: 화면이 보낸 주소를 서버가 그대로 요청하면 내부 주소(`127.0.0.1` 등)를 대신 읽게 만드는 공격(SSRF)이 가능합니다. 그래서 카카오·Google 이미지 서버 몇 곳의 https 주소만 받고, 리다이렉트로 다른 곳에 도착하면 버리며, 받은 파일도 사진과 똑같이 5MB·형식 검사를 거칩니다. 권한·상태 검사는 내려받기 **전에** 해서, 판매자가 아니면 외부 요청 자체가 일어나지 않습니다.
+- **외부 검색은 대체 경로를 둠**: 카카오 키가 없거나 실패·결과 없음이면 Google Books로 찾고, 둘 다 실패하면 502로 알려 사진 직접 올리기로 안내합니다. 표지 찾기는 부가 기능이라 실패해도 판매 등록은 막지 않습니다.
 - **완료는 판매자가 기록**: 직거래 후 판매자가 완료를 누릅니다. 구매자 확인 단계는 범위에서 제외했습니다(한계 참고).
 - **후기는 완료된 거래에만**: 실제로 거래한 구매자만 평점을 남길 수 있어 허위 평점을 막습니다. 요청 하나당 하나(UNIQUE).
 
@@ -330,6 +333,8 @@ erDiagram
 | POST | `/api/listings/:id/photos` | 필요 | 사진 올리기 (본문에 이미지 파일 그대로, 장당 5MB) → `{id, url}` |
 | DELETE | `/api/listings/:id/photos/:photoId` | 필요 | 사진 삭제 |
 | GET | `/api/photos/:id` | - | 사진 보기 (숨김 글의 사진은 404) |
+| GET | `/api/books/search?q=` | 필요 | 표지 찾기 (카카오 → Google Books) → `{source, items}` |
+| POST | `/api/listings/:id/cover` | 필요 | 고른 표지를 사진으로 저장 `{url}` |
 | GET | `/api/requests/:id/messages` | 필요 | 쪽지 목록 (당사자·관리자) → `{items, canSend}` |
 | POST | `/api/requests/:id/messages` | 필요 | 쪽지 보내기 `{body}` |
 | POST | `/api/requests/:id/review` | 필요 | 거래 후기 `{rating 1~5, comment}` |
@@ -342,7 +347,7 @@ erDiagram
 | POST | `/api/admin/reports/:id/resolve` | 관리자 | 신고 처리 + 글 숨김 `{note}` |
 | POST | `/api/admin/reports/:id/dismiss` | 관리자 | 신고 기각 `{note}` |
 
-상태 코드: 400 입력 오류, 401 인증 필요·만료, 403 권한 없음, 404 없음(숨김 포함), 409 상태·중복 충돌, 413 본문이 너무 큼(사진 5MB), 415 지원하지 않는 사진 형식, 422 Idempotency 키 재사용 오류, 429 로그인 시도 초과, 500 처리 중 오류(변경 없음).
+상태 코드: 400 입력 오류, 401 인증 필요·만료, 403 권한 없음, 404 없음(숨김 포함), 409 상태·중복 충돌, 413 본문이 너무 큼(사진 5MB), 415 지원하지 않는 사진 형식, 422 Idempotency 키 재사용 오류, 429 로그인 시도 초과, 500 처리 중 오류(변경 없음), 502 외부 책 검색·표지 서버 오류.
 
 ## 7. 구현하지 않은 것 / 한계
 
