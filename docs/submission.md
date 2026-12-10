@@ -8,7 +8,7 @@
 | 팀 | 개인 |
 | GitHub | https://github.com/qkrzoo8/textbook-market |
 | 제출 커밋 SHA | `git rev-parse HEAD` 결과 (최종 푸시 후) |
-| JCloud 주소 | http://<외부 주소>:<외부 포트>/ |
+| JCloud 주소 | http://s.jedutools.io:22147/ |
 | 시연 영상 | <링크> (링크 열람 권한 확인) |
 | 보고서 | docs/report.pdf (같은 파일을 LMS에 첨부) |
 

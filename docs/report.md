@@ -7,7 +7,7 @@
 | 학번 / 이름 | 202412941 / 박주연 |
 | GitHub | https://github.com/qkrzoo8/textbook-market |
 | 제출 커밋 SHA | (제출 직전 커밋으로 기입) |
-| JCloud 주소 | (배포 후 기입) |
+| JCloud 주소 | http://s.jedutools.io:22147/ |
 | 시연 영상 | (업로드 후 기입) |
 | 기술 | Vue 3 · Vite / Node.js 24 · Express 5 / SQLite(node:sqlite) / JWT · scrypt |
 
