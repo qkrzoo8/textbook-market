@@ -34,6 +34,9 @@ export function createPhotos(db) {
   }
 
   return {
+    // 표지 내려받기 전에 권한·상태를 먼저 확인한다 (권한 없는 사람이 서버에 외부 요청을 시키지 못하게)
+    assertCanEdit: (listingId, user) => void ownListing(listingId, user),
+
     ids: (listingId) => meta.all(listingId).map((p) => p.id),
 
     add(listingId, buf, user) {

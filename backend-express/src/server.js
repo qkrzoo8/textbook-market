@@ -14,6 +14,7 @@ const app = createApp({
   jwtSecret: process.env.JWT_SECRET,
   tokenTtl: Number(process.env.TOKEN_TTL ?? 7200),
   log: process.env.ACCESS_LOG !== "0",
+  kakaoKey: process.env.KAKAO_REST_API_KEY || "",
 });
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), process.env.STATIC_DIR || "../../frontend-vue/dist");

@@ -9,6 +9,7 @@ import { createReports, REPORT_REASONS, REPORT_STATUS } from "./reports.js";
 import { createReviews } from "./reviews.js";
 import { createMessages } from "./messages.js";
 import { createPhotos, MAX_PHOTO_BYTES } from "./photos.js";
+import { createBooks, COVER_IMG_SRC } from "./books.js";
 import { createCourses } from "./courses.js";
 import { createNotifications } from "./notifications.js";
 import { createFavorites } from "./favorites.js";
@@ -28,7 +29,7 @@ const LISTING_SPEC = {
   description: { type: "string", max: 2000, default: "", label: "설명" },
 };
 
-export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) {
+export function createApp({ db, jwtSecret, tokenTtl, clock, log = false, kakaoKey = "", fetchImpl } = {}) {
   const users = createUserRepo(db);
   const auth = createAuth({ users, secretHex: jwtSecret, ttl: tokenTtl });
   const market = createMarket(db);
@@ -37,6 +38,7 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) 
   const reviews = createReviews(db);
   const messages = createMessages(db);
   const photos = createPhotos(db);
+  const books = createBooks({ kakaoKey, fetchImpl });
   const courses = createCourses(db);
   const notifications = createNotifications(db);
   const favorites = createFavorites(db);
@@ -51,7 +53,7 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) 
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "same-origin",
-      "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+      "Content-Security-Policy": `default-src 'self'; img-src 'self' data: blob: ${COVER_IMG_SRC}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'`,
     });
     next();
   });
@@ -262,6 +264,22 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false } = {}) 
   api.get("/photos/:id", (req, res) => {
     const p = photos.get(idParam(req.params.id));
     res.set({ "Content-Type": p.mime, "Cache-Control": "public, max-age=86400" }).send(Buffer.from(p.data));
+  });
+
+  // ---------- 책 표지 찾기 ----------
+  api.get("/books/search", async (req, res) => {
+    auth.currentUser(req);
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (q.length < 2 || q.length > 100) throw new ApiError(400, "BAD_INPUT", "검색어는 2~100자로 입력하세요.");
+    res.json(await books.search(q));
+  });
+  api.post("/listings/:id/cover", async (req, res) => {
+    const user = auth.currentUser(req);
+    const id = idParam(req.params.id);
+    const input = parseBody(req.body, { url: { type: "string", required: true, max: 500, label: "표지 주소" } });
+    photos.assertCanEdit(id, user);
+    const buf = await books.fetchCover(input.url);
+    res.status(201).json(photos.add(id, buf, user));
   });
 
   // ---------- 쪽지 ----------
