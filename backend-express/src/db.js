@@ -147,6 +147,17 @@ CREATE TABLE IF NOT EXISTS request_messages (
 );
 CREATE INDEX IF NOT EXISTS ix_request_messages ON request_messages(request_id, id);
 
+-- 교재 사진: 판매글당 최대 5장. 파일 대신 DB(BLOB)에 넣어 글 삭제·백업과 한 번에 처리한다
+CREATE TABLE IF NOT EXISTS listing_photos (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  listing_id  INTEGER NOT NULL REFERENCES listings(id),
+  mime        TEXT    NOT NULL CHECK (mime IN ('image/jpeg','image/png','image/webp')),
+  size        INTEGER NOT NULL,
+  data        BLOB    NOT NULL,
+  created_at  TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_listing_photos ON listing_photos(listing_id, id);
+
 -- 찜: 사용자당 교재당 하나
 CREATE TABLE IF NOT EXISTS favorites (
   user_id     INTEGER NOT NULL REFERENCES users(id),
