@@ -1,7 +1,8 @@
 // 교재 표지 찾기: 카카오(Daum) 책 검색 → 결과가 없거나 키가 없으면 Google Books.
 // 표지는 서버가 정해진 이미지 주소에서만 내려받아 사진으로 저장한다(임의 주소 요청 방지).
 import { ApiError } from "./errors.js";
-import { MAX_PHOTO_BYTES } from "./photos.js";
+import { MAX_PHOTO_BYTES, MAX_PHOTOS, sniffImage } from "./photos.js";
+import { now } from "./db.js";
 
 const COVER_HOSTS = new Set([
   "search1.kakaocdn.net",
@@ -98,4 +99,41 @@ export function createBooks({ kakaoKey = "", fetchImpl = globalThis.fetch, timeo
       return buf;
     },
   };
+}
+
+// 사진이 하나도 없는 판매글(숨김 제외)에 교재명·저자로 찾은 첫 표지를 붙인다.
+// 시드 데이터나 표지 기능이 생기기 전에 올라온 글을 채우는 운영용 작업 (npm run covers).
+export async function attachMissingCovers(db, books, { log = () => {} } = {}) {
+  const rows = db
+    .prepare(
+      `SELECT l.id, l.title, l.author FROM listings l
+        WHERE l.hidden = 0 AND NOT EXISTS (SELECT 1 FROM listing_photos p WHERE p.listing_id = l.id) ORDER BY l.id`,
+    )
+    .all();
+  const insert = db.prepare("INSERT INTO listing_photos(listing_id, mime, size, data, created_at) VALUES (?,?,?,?,?)");
+  const count = db.prepare("SELECT COUNT(*) AS n FROM listing_photos WHERE listing_id = ?");
+  let added = 0;
+  for (const l of rows) {
+    // 판에 따라 제목이 달라 "(C언어판)", "10판" 같은 꼬리는 떼고 찾는다
+    const base = l.title.replace(/\(.*?\)|제?\d+\s*판/g, "").trim() || l.title;
+    try {
+      let { items } = await books.search(`${base} ${l.author || ""}`.trim());
+      if (!items.length) ({ items } = await books.search(base));
+      if (!items.length) {
+        log(`- ${l.title}: 표지를 찾지 못함`);
+        continue;
+      }
+      const buf = await books.fetchCover(items[0].thumbnail);
+      const mime = sniffImage(buf);
+      if (!mime) throw new Error("이미지가 아님");
+      // 그사이 판매자가 사진을 올렸으면 건너뛴다
+      if (count.get(l.id).n > 0 || count.get(l.id).n >= MAX_PHOTOS) continue;
+      insert.run(l.id, mime, buf.length, buf, now());
+      added++;
+      log(`✓ ${l.title} ← ${items[0].title}`);
+    } catch (e) {
+      log(`- ${l.title}: ${e.message}`);
+    }
+  }
+  return { checked: rows.length, added };
 }

@@ -6,6 +6,7 @@
     "install:all": "npm ci --prefix backend-express && npm ci --prefix frontend-vue",
     "build": "npm run build --prefix frontend-vue",
     "seed": "npm run seed --prefix backend-express",
+    "covers": "npm run covers --prefix backend-express",
     "start": "npm start --prefix backend-express",
     "test": "npm test --prefix backend-express",
     "lint": "npm run lint --prefix backend-express && npm run lint --prefix frontend-vue"
