@@ -61,6 +61,20 @@ try {
   await shot(seller, "04_수락_예약");
   step("판매자 수락(예약)");
 
+  // 3-1. 예약 후 쪽지로 약속 잡기
+  await buyer.reload();
+  await buyer.fill(".chat-form input", "내일 3시 공대 7호관 앞에서 뵐까요?");
+  await buyer.click(".chat-form button");
+  await buyer.waitForSelector(".bubble.mine");
+  await seller.reload();
+  await seller.click(".req button:has-text('쪽지')");
+  await seller.waitForSelector(".bubble:has-text('공대 7호관')");
+  await seller.fill(".chat-form input", "네 좋아요!");
+  await seller.click(".chat-form button");
+  await seller.waitForSelector(".bubble.mine:has-text('네 좋아요')");
+  await shot(seller, "04b_쪽지");
+  step("쪽지 주고받기");
+
   // 4. 예약된 책에는 다른 구매자가 요청할 수 없음
   const other = await session("buyer@book.test");
   await other.goto(seller.url());
@@ -77,6 +91,18 @@ try {
   await buyer.waitForSelector("text=남긴 평점");
   await shot(buyer, "06_거래완료_후기");
   step("거래 완료와 후기");
+
+  // 5-1. 사진을 붙여 새 교재 등록 (사진 파일은 화면 일부를 캡처해 만든다)
+  const photo = await seller.screenshot({ clip: { x: 0, y: 0, width: 640, height: 480 } });
+  await seller.goto(B + "#/sell");
+  await seller.fill("label:has-text('교재명') input", "사진 붙인 운영체제");
+  await seller.selectOption("select >> nth=0", "ENG");
+  await seller.setInputFiles(".photo-add input", { name: "book.png", mimeType: "image/png", buffer: photo });
+  await seller.waitForSelector(".photo-grid img");
+  await seller.click("button:has-text('등록하기')");
+  await seller.waitForSelector(".gallery img");
+  await shot(seller, "06b_사진_등록");
+  step("사진 붙여 판매 등록");
 
   // 6. 관리자 신고함
   const admin = await session("admin@book.test");
