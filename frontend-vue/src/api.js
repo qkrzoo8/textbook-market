@@ -71,6 +71,7 @@ const qs = (o) => {
 };
 
 export const api = {
+  categories: () => request("/categories"),
   colleges: () => request("/colleges"),
   departments: (college) => request(`/colleges/${college}/departments`),
   courses: (filter = {}) => request(`/courses${qs(filter)}`),

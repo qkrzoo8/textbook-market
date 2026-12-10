@@ -10,6 +10,7 @@ import MyListings from "./components/MyListings.vue";
 import MyRequests from "./components/MyRequests.vue";
 import AdminPanel from "./components/AdminPanel.vue";
 import CollegePicker from "./components/CollegePicker.vue";
+import CategoryPicker from "./components/CategoryPicker.vue";
 import NotificationBell from "./components/NotificationBell.vue";
 import NotificationList from "./components/NotificationList.vue";
 import MyFavorites from "./components/MyFavorites.vue";
@@ -23,6 +24,8 @@ const view = computed(() => {
   const [a, b, c] = ui.route.parts;
   if (!a) return { name: "home" };
   if (a === "all") return { name: "list", category: b };
+  // 전공·일반선택은 단과대학을 먼저 고른다 (교양은 #/all/GENERAL 로 바로 목록)
+  if (a === "k" && (b === "MAJOR" || b === "ELECTIVE")) return { name: "colleges", category: b };
   if (a === "c" && b) return { name: "list", college: b, category: c };
   if (a === "login") return { name: "login" };
   if (a === "sell") return { name: "form" };
@@ -39,7 +42,8 @@ const view = computed(() => {
 });
 // 화면마다 브라우저 탭 제목을 바꿔 뒤로가기 기록과 스크린리더에서 구분되게 한다
 const TITLES = {
-  home: "단과대학 선택",
+  home: "교양·전공·일반선택",
+  colleges: "단과대학 선택",
   list: "교재 목록",
   detail: "교재 상세",
   form: "판매 등록",
@@ -72,7 +76,7 @@ function logout() {
     <div class="inner">
       <a class="brand" href="#/">📚 책다리 <small>중고 교재 거래</small></a>
       <nav>
-        <a href="#/" :class="{ on: view.name === 'home' || view.name === 'list' }">교재 찾기</a>
+        <a href="#/" :class="{ on: ['home', 'colleges', 'list'].includes(view.name) }">교재 찾기</a>
         <template v-if="user">
           <a href="#/sell" :class="{ on: view.name === 'form' }">판매 등록</a>
           <a href="#/my/listings" :class="{ on: view.name === 'myListings' }">내 판매</a>
@@ -99,7 +103,8 @@ function logout() {
 
     <AuthPanel v-if="view.name === 'login' || (needsLogin && !user)" />
     <template v-else>
-      <CollegePicker v-if="view.name === 'home'" />
+      <CategoryPicker v-if="view.name === 'home'" />
+      <CollegePicker v-else-if="view.name === 'colleges'" :category="view.category" :key="view.category" />
       <ListingList
         v-else-if="view.name === 'list'"
         :college="view.college"

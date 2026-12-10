@@ -351,3 +351,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .cover-results img { width: 44px; height: 64px; object-fit: cover; border-radius: 4px; flex: none; }
 .cover-results span { display: flex; flex-direction: column; }
 .cover-panel .row button { white-space: nowrap; flex: none; }
+
+/* 첫 화면: 교양·전공·일반선택 */
+.categories { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.category { display: flex; flex-direction: column; gap: 6px; background: white; border: 1px solid #dfe5ee; border-radius: 16px; padding: 28px 22px; color: inherit; text-decoration: none; border-top: 6px solid #2455ad; transition: box-shadow 0.15s; }
+.category:hover { box-shadow: 0 4px 16px rgba(23, 35, 58, 0.1); }
+.category.general { border-top-color: #2f8f5b; }
+.category.elective { border-top-color: #b7791f; }
+.category strong { font-size: 24px; }
+.category .count { font-weight: 700; color: #2455ad; }
+@media (max-width: 640px) { .categories { grid-template-columns: 1fr; } }
