@@ -271,7 +271,12 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false, kakaoKe
     auth.currentUser(req);
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
     if (q.length < 2 || q.length > 100) throw new ApiError(400, "BAD_INPUT", "검색어는 2~100자로 입력하세요.");
-    res.json(await books.search(q));
+    try {
+      res.json(await books.search(q));
+    } catch (e) {
+      if (e.reasons) console.error("책 검색 실패:", e.reasons.join(" / "));
+      throw e;
+    }
   });
   api.post("/listings/:id/cover", async (req, res) => {
     const user = auth.currentUser(req);

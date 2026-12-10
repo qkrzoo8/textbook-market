@@ -24,12 +24,24 @@ export function isAllowedCover(url) {
 }
 
 export function createBooks({ kakaoKey = "", fetchImpl = globalThis.fetch, timeoutMs = 5000 } = {}) {
-  const get = (url, headers = {}) => fetchImpl(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+  const get = async (url, headers = {}) => {
+    try {
+      return await fetchImpl(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (e) {
+      // "fetch failed" 만으로는 원인을 알 수 없어 연결 오류 코드(ENOTFOUND, ECONNREFUSED 등)를 붙인다
+      const host = new URL(url).hostname;
+      const why = e.name === "TimeoutError" ? "응답 시간 초과" : e.cause?.code || e.message;
+      throw Object.assign(new Error(`${host} 연결 실패 (${why})`), { cause: e });
+    }
+  };
 
   async function kakao(q) {
     const url = `https://dapi.kakao.com/v3/search/book?size=10&query=${encodeURIComponent(q)}`;
     const res = await get(url, { Authorization: `KakaoAK ${kakaoKey}` });
-    if (!res.ok) throw new Error(`kakao ${res.status}`);
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`카카오 ${res.status} ${body.slice(0, 200)}`.trim());
+    }
     const data = await res.json();
     return (data.documents || []).map((d) => ({
       title: d.title,
@@ -43,7 +55,7 @@ export function createBooks({ kakaoKey = "", fetchImpl = globalThis.fetch, timeo
   async function google(q) {
     const url = `https://www.googleapis.com/books/v1/volumes?maxResults=10&printType=books&q=${encodeURIComponent(q)}`;
     const res = await get(url);
-    if (!res.ok) throw new Error(`google ${res.status}`);
+    if (!res.ok) throw new Error(`Google Books ${res.status}${res.status === 429 ? " (호출 한도 초과)" : ""}`);
     const data = await res.json();
     return (data.items || []).map(({ volumeInfo: v = {} }) => ({
       title: v.title || "",
@@ -58,25 +70,30 @@ export function createBooks({ kakaoKey = "", fetchImpl = globalThis.fetch, timeo
     async search(q) {
       let items = [];
       let source = "";
-      let failed = 0;
+      const reasons = kakaoKey ? [] : ["카카오 키(KAKAO_REST_API_KEY) 없음"];
       if (kakaoKey) {
         try {
           items = await kakao(q);
           source = "kakao";
-        } catch {
-          failed++;
+        } catch (e) {
+          reasons.push(e.message);
         }
       }
       if (!items.length) {
         try {
           items = await google(q);
           source = "google";
-        } catch {
-          failed++;
+        } catch (e) {
+          reasons.push(e.message);
         }
       }
-      if (!items.length && failed && failed === (kakaoKey ? 2 : 1))
-        throw new ApiError(502, "BOOK_SEARCH_FAILED", "책 검색 서비스에 연결하지 못했습니다. 잠시 후 다시 시도하거나 사진을 직접 올려주세요.");
+      if (!items.length && reasons.length >= 2) {
+        // 화면에는 짧게 알리고, 원인(reasons)은 서버 로그와 covers 명령 출력에 남긴다
+        throw Object.assign(
+          new ApiError(502, "BOOK_SEARCH_FAILED", "책 검색 서비스에 연결하지 못했습니다. 잠시 후 다시 시도하거나 사진을 직접 올려주세요."),
+          { reasons },
+        );
+      }
       // 표지가 있고, 서버가 내려받을 수 있는 주소인 결과만 보여준다
       return { source, items: items.filter((b) => b.title && isAllowedCover(b.thumbnail)) };
     },
@@ -132,7 +149,7 @@ export async function attachMissingCovers(db, books, { log = () => {} } = {}) {
       added++;
       log(`✓ ${l.title} ← ${items[0].title}`);
     } catch (e) {
-      log(`- ${l.title}: ${e.message}`);
+      log(`- ${l.title}: ${e.reasons ? e.reasons.join(" / ") : e.message}`);
     }
   }
   return { checked: rows.length, added };
