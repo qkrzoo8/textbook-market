@@ -5,10 +5,18 @@ import { ui, run, go, fetchData, notify } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
 import ReportBox from "./ReportBox.vue";
 import ReviewForm from "./ReviewForm.vue";
+import RequestChat from "./RequestChat.vue";
 
 const props = defineProps({ id: { type: Number, required: true } });
 const listing = ref(null);
 const requests = ref([]);
+// 판매자가 쪽지 창을 연 요청 id
+const openChats = ref(new Set());
+function toggleChat(id) {
+  const s = new Set(openChats.value);
+  s.has(id) ? s.delete(id) : s.add(id);
+  openChats.value = s;
+}
 const events = ref([]);
 const message = ref("");
 const hideReason = ref("");
@@ -182,6 +190,12 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
             </div>
             <p v-if="r.message" class="content"><small>{{ r.message }}</small></p>
             <small class="muted">{{ when(r.createdAt) }}</small>
+            <div class="actions">
+              <button class="small secondary" type="button" :aria-expanded="openChats.has(r.id)" @click="toggleChat(r.id)">
+                {{ openChats.has(r.id) ? "쪽지 닫기" : "쪽지" }}
+              </button>
+            </div>
+            <RequestChat v-if="openChats.has(r.id)" :request-id="r.id" />
             <div v-if="r.status === 'PENDING' && listing.status === 'ON_SALE'" class="actions">
               <button class="small" :disabled="ui.busy"
                 @click="act(() => api.accept(r.id), `${r.buyerName}님의 요청을 수락했습니다. 예약중입니다.`)">수락</button>
@@ -204,6 +218,8 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
             @click="act(() => api.cancel(myActive.id), '구매 요청을 취소했습니다.', myActive.status === 'ACCEPTED' ? '예약을 취소할까요? 교재는 다시 판매중이 됩니다.' : '구매 요청을 취소할까요?')">
             {{ myActive.status === "ACCEPTED" ? "예약 취소" : "요청 취소" }}
           </button>
+          <h3>판매자와 쪽지</h3>
+          <RequestChat :request-id="myActive.id" />
         </template>
         <template v-else-if="listing.status === 'ON_SALE' && !listing.hidden">
           <p v-if="listing.myRequest" class="muted">
@@ -220,6 +236,10 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
           <p class="banner">이 교재를 구매했습니다.</p>
           <p v-if="listing.myRequest.review">남긴 평점: <span class="stars">{{ stars(listing.myRequest.review.rating) }}</span></p>
           <ReviewForm v-else :request-id="listing.myRequest.id" @done="load" />
+          <details>
+            <summary>판매자와 주고받은 쪽지</summary>
+            <RequestChat :request-id="listing.myRequest.id" />
+          </details>
         </template>
         <p v-else-if="listing.status === 'RESERVED'" class="muted">다른 구매자와 예약중이라 새 요청을 받을 수 없습니다.</p>
         <p v-else class="muted">판매가 끝난 교재입니다.</p>
