@@ -56,3 +56,11 @@ test("과목 CSV 다시 읽기: 이미 있는 과목은 건너뛰고, 잘못된 
   assert.equal(loadCourses(t.db, file), 1);
   assert.equal(loadCourses(t.db, file), 0);
 });
+
+test("교양 과목: 단과대학과 상관없이 한 목록, 같은 이름은 한 번만", async () => {
+  const all = (await t.call("GET", "/courses?category=GENERAL")).body;
+  assert.ok(all.length > 0);
+  assert.equal(new Set(all.map((c) => c.name)).size, all.length);
+  const withCollege = (await t.call("GET", "/courses?category=GENERAL&college=ENG")).body;
+  assert.deepEqual(withCollege.map((c) => c.name), all.map((c) => c.name));
+});
