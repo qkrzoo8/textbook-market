@@ -110,6 +110,12 @@ export function createMarket(db) {
 
   // 단과대학 코드 → id. 없는 코드는 입력 오류.
   const collegeByCode = db.prepare("SELECT id FROM colleges WHERE code = ?");
+  // 교양(GENERAL)은 단과대학에 속하지 않는다: 단과대학·학과를 비워 저장. 전공·일반선택은 단과대학 필수.
+  function placement(input) {
+    if (input.category === "GENERAL") return { collegeId: null, department: "" };
+    if (!input.college) throw new ApiError(400, "BAD_INPUT", "전공·일반선택 교재는 단과대학을 골라야 합니다.");
+    return { collegeId: collegeId(input.college), department: input.department };
+  }
   function collegeId(code) {
     const c = collegeByCode.get(code);
     if (!c) throw new ApiError(400, "BAD_INPUT", "단과대학 값이 올바르지 않습니다.");
@@ -195,16 +201,27 @@ export function createMarket(db) {
     },
 
     // 단과대학별 판매중 교재 수 (구분별 포함). 목록 첫 화면의 단과대학 카드에 쓴다.
+    // 첫 화면: 교양·전공·일반선택별 판매중 권수
+    categories() {
+      const n = Object.fromEntries(
+        db
+          .prepare("SELECT category, COUNT(*) AS n FROM listings WHERE status = 'ON_SALE' AND hidden = 0 GROUP BY category")
+          .all()
+          .map((r) => [r.category, r.n]),
+      );
+      return CATEGORIES.map((code) => ({ code, onSale: n[code] ?? 0 }));
+    },
+
+    // 전공·일반선택을 고른 뒤 보여줄 단과대학별 판매중 권수 (교양은 단과대학이 없으므로 제외)
     colleges() {
       const rows = db
         .prepare(
           `SELECT c.code, c.name,
                   COUNT(l.id) AS on_sale,
-                  SUM(l.category = 'GENERAL') AS general,
                   SUM(l.category = 'MAJOR') AS major,
                   SUM(l.category = 'ELECTIVE') AS elective
              FROM colleges c
-             LEFT JOIN listings l ON l.college_id = c.id AND l.status = 'ON_SALE' AND l.hidden = 0
+             LEFT JOIN listings l ON l.college_id = c.id AND l.status = 'ON_SALE' AND l.hidden = 0 AND l.category <> 'GENERAL'
             GROUP BY c.id ORDER BY c.sort_order, c.id`,
         )
         .all();
@@ -212,7 +229,7 @@ export function createMarket(db) {
         code: r.code,
         name: r.name,
         onSale: r.on_sale,
-        byCategory: { GENERAL: r.general ?? 0, MAJOR: r.major ?? 0, ELECTIVE: r.elective ?? 0 },
+        byCategory: { MAJOR: r.major ?? 0, ELECTIVE: r.elective ?? 0 },
       }));
     },
 
@@ -296,6 +313,7 @@ export function createMarket(db) {
 
     // ---------- 판매글 등록·수정·삭제 ----------
     createListing(input, user) {
+      const p = placement(input);
       return transaction(db, () => {
         const t = now();
         const r = db
@@ -304,7 +322,7 @@ export function createMarket(db) {
              VALUES (?,?,?,?,?,?,?,?,?,?,'ON_SALE',?,?)`,
           )
           .run(user.id, input.title, input.author, input.course, input.condition, input.price, input.description,
-            collegeId(input.college), input.category, input.department, t, t);
+            p.collegeId, input.category, p.department, t, t);
         const id = Number(r.lastInsertRowid);
         log(id, user.id, "CREATE", `${input.price.toLocaleString("ko-KR")}원에 판매 등록`);
         return shapeListing(q.listing.get(id), user);
@@ -316,6 +334,7 @@ export function createMarket(db) {
       const row = loadListing(id, user);
       assertSeller(row, user, "수정");
       if (row.status !== "ON_SALE") throw invalidState("판매중인 교재만 수정할 수 있습니다.");
+      const p = placement(input);
       return transaction(db, () => {
         const r = db
           .prepare(
@@ -323,7 +342,7 @@ export function createMarket(db) {
               WHERE id=? AND status='ON_SALE'`,
           )
           .run(input.title, input.author, input.course, input.condition, input.price, input.description,
-            collegeId(input.college), input.category, input.department, now(), id);
+            p.collegeId, input.category, p.department, now(), id);
         mustChange(r, "판매중인 교재만 수정할 수 있습니다.");
         if (row.price !== input.price) log(id, user.id, "UPDATE", `가격 ${row.price.toLocaleString("ko-KR")}원 → ${input.price.toLocaleString("ko-KR")}원`);
         // 가격을 내리면 찜한 사람에게 알린다

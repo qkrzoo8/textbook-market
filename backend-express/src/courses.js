@@ -7,7 +7,9 @@ export function createCourses(db) {
     search({ college = "", category = "", department = "", q = "" } = {}) {
       const where = [];
       const args = [];
-      if (college) {
+      // 교양 과목은 단과대학과 상관없이 하나의 목록으로 본다
+      const general = category === "GENERAL";
+      if (college && !general) {
         where.push("c.code = ?");
         args.push(college);
       }
@@ -27,12 +29,15 @@ export function createCourses(db) {
         .prepare(
           `SELECT k.id, k.name, k.department, k.category, c.code AS college_code, c.name AS college_name,
                   (SELECT COUNT(*) FROM listings l
-                    WHERE l.college_id = k.college_id AND l.course = k.name AND l.status = 'ON_SALE' AND l.hidden = 0) AS on_sale
+                    WHERE l.course = k.name AND l.status = 'ON_SALE' AND l.hidden = 0
+                      AND (CASE WHEN k.category = 'GENERAL' THEN l.category = 'GENERAL' ELSE l.college_id = k.college_id END)) AS on_sale
              FROM courses k JOIN colleges c ON c.id = k.college_id
             ${where.length ? "WHERE " + where.join(" AND ") : ""}
             ORDER BY on_sale DESC, c.sort_order, k.department, k.name LIMIT 100`,
         )
         .all(...args)
+        // 교양은 같은 이름 과목이 여러 단과대학 줄에 있어도 하나로
+        .filter((r, i, all) => !general || all.findIndex((x) => x.name === r.name) === i)
         .map((r) => ({
           id: r.id,
           name: r.name,

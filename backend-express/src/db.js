@@ -215,6 +215,8 @@ function migrate(db) {
     if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
   db.exec("CREATE INDEX IF NOT EXISTS ix_listings_college ON listings(college_id, category)");
+  // 교양은 단과대학과 무관하도록 바꾸면서, 예전에 단과대학을 골라 등록한 교양 글도 정리한다 (여러 번 실행해도 같음)
+  db.exec("UPDATE listings SET college_id = NULL, department = '' WHERE category = 'GENERAL' AND college_id IS NOT NULL");
 }
 
 function seedColleges(db) {

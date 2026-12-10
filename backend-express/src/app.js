@@ -21,7 +21,8 @@ const LISTING_SPEC = {
   title: { type: "string", required: true, max: 100, label: "교재명" },
   author: { type: "string", max: 60, default: "", label: "저자" },
   course: { type: "string", max: 60, default: "", label: "과목명" },
-  college: { type: "string", required: true, max: 10, label: "단과대학" },
+  // 교양은 단과대학과 상관없으므로 비워도 된다 (전공·일반선택은 market.js 에서 필수 검사)
+  college: { type: "string", max: 10, default: "", label: "단과대학" },
   category: { type: "enum", values: CATEGORIES, required: true, label: "구분(교양/전공/일반선택)" },
   department: { type: "string", max: 40, default: "", label: "학과" },
   condition: { type: "enum", values: ["A", "B", "C"], required: true, label: "상태 등급" },
@@ -167,6 +168,7 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false, kakaoKe
     res.set("X-Total-Count", String(result.total)).json(result.items);
   });
 
+  api.get("/categories", (_, res) => res.json(market.categories()));
   api.get("/colleges", (_, res) => res.json(market.colleges()));
   api.get("/colleges/:code/departments", (req, res) => res.json(courses.departments(String(req.params.code))));
   api.get("/courses", (req, res) => {
