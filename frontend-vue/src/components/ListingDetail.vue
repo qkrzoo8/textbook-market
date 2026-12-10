@@ -128,12 +128,14 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
       <h1>{{ listing.title }}</h1>
       <p class="price big">{{ won(listing.price) }}</p>
       <dl class="facts">
-        <dt>단과대학</dt>
+        <dt>구분</dt>
         <dd>
-          <a v-if="listing.college" :href="`#/c/${listing.college.code}/${listing.category || ''}`">{{ listing.college.name }}</a>
-          <span v-else>-</span>
-          <span v-if="listing.category" class="chip">{{ CATEGORY_LABEL[listing.category] }}</span>
-          <small v-if="listing.department" class="muted"> {{ listing.department }}</small>
+          <a v-if="listing.category === 'GENERAL'" href="#/all/GENERAL" class="chip">교양</a>
+          <template v-else>
+            <span v-if="listing.category" class="chip">{{ CATEGORY_LABEL[listing.category] }}</span>
+            <a v-if="listing.college" :href="`#/c/${listing.college.code}/${listing.category || ''}`">{{ listing.college.name }}</a>
+            <small v-if="listing.department" class="muted"> {{ listing.department }}</small>
+          </template>
         </dd>
         <dt>과목</dt><dd>{{ listing.course || "-" }}</dd>
         <dt>저자</dt><dd>{{ listing.author || "-" }}</dd>

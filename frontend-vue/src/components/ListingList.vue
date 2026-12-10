@@ -1,5 +1,5 @@
 <script setup>
-// 교재 목록. 단과대학이 정해지면 교양/전공/일반선택 탭으로 나눠 보여준다.
+// 교재 목록. 단과대학 안에서는 전공/일반선택 탭, 단과대학 없이는 교양/전공/일반선택 탭으로 나눈다.
 import { ref, computed, onMounted } from "vue";
 import { api, won, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
 import { ui, go, fetchData } from "../ui";
@@ -23,6 +23,19 @@ const loaded = ref(false);
 
 const collegeInfo = computed(() => colleges.value.find((c) => c.code === props.college));
 const base = computed(() => (props.college ? `/c/${props.college}` : "/all"));
+// 단과대학 안에서는 교양 탭이 없다 (교양은 단과대학과 무관)
+const tabs = computed(() =>
+  Object.entries(CATEGORY_LABEL).filter(([k]) => !props.college || k !== "GENERAL"),
+);
+const back = computed(() =>
+  props.college
+    ? { href: `#/k/${props.category || "MAJOR"}`, label: "← 단과대학 선택" }
+    : { href: "#/", label: "← 교양 · 전공 · 일반선택" },
+);
+const heading = computed(() => {
+  if (props.college) return collegeInfo.value?.name || props.college;
+  return props.category ? `${CATEGORY_LABEL[props.category]} 교재` : "전체 교재";
+});
 
 const load = () =>
   fetchData(async () => {
@@ -42,8 +55,8 @@ const load = () =>
     loaded.value = true;
   });
 onMounted(async () => {
-  if (props.college) {
-    colleges.value = await api.colleges().catch(() => []);
+  if (props.college || props.category === "GENERAL") {
+    if (props.college) colleges.value = await api.colleges().catch(() => []);
     // 판매중 교재가 있는 과목만 바로가기 칩으로
     const list = await api.courses({ college: props.college, category: props.category }).catch(() => []);
     // 같은 이름의 과목이 여러 학과에 있으면 한 번만 보여준다
@@ -71,12 +84,12 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
 
 <template>
   <section class="hero">
-    <p><a href="#/">← 단과대학 선택</a></p>
-    <h1>{{ college ? collegeInfo?.name || college : "전체 교재" }}</h1>
+    <p><a :href="back.href">{{ back.label }}</a></p>
+    <h1>{{ heading }}</h1>
     <div class="tabs" role="tablist" aria-label="구분">
-      <button role="tab" :aria-selected="!category" :class="['tab', { active: !category }]" @click="tab('')">전체</button>
+      <button v-if="!college" role="tab" :aria-selected="!category" :class="['tab', { active: !category }]" @click="tab('')">전체</button>
       <button
-        v-for="(label, k) in CATEGORY_LABEL"
+        v-for="[k, label] in tabs"
         :key="k"
         role="tab"
         :aria-selected="category === k"
@@ -131,7 +144,7 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
 
   <p v-if="loaded && !items.length" class="card muted">
     조건에 맞는 교재가 없습니다.
-    <a :href="`#/sell${college ? `?college=${college}` : ''}`">첫 교재를 등록해 보세요.</a>
+    <a :href="`#/sell?${new URLSearchParams({ ...(college && { college }), ...(category && { category }) })}`">첫 교재를 등록해 보세요.</a>
   </p>
   <div class="cards">
     <a v-for="l in items" :key="l.id" :href="`#/listings/${l.id}`" :class="['item', l.status.toLowerCase()]">
