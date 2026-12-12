@@ -4,6 +4,7 @@ import { ref, computed, onMounted } from "vue";
 import { api, won, CONDITION_LABEL, CATEGORY_LABEL } from "../api";
 import { ui, go, fetchData } from "../ui";
 import StatusBadge from "./StatusBadge.vue";
+import Icon from "./Icon.vue";
 
 const props = defineProps({ college: { type: String, default: "" }, category: { type: String, default: "" } });
 const items = ref([]);
@@ -150,7 +151,7 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
     <a v-for="l in items" :key="l.id" :href="`#/listings/${l.id}`" :class="['item', l.status.toLowerCase()]">
       <div class="thumb">
         <img v-if="l.thumbnailUrl" :src="l.thumbnailUrl" alt="" loading="lazy" />
-        <span v-else aria-hidden="true">📚</span>
+        <Icon v-else name="book" :size="44" />
       </div>
       <div class="row"><StatusBadge :status="l.status" /><span class="price">{{ won(l.price) }}</span></div>
       <h3>{{ l.title }}</h3>

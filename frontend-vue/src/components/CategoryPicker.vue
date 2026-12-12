@@ -4,6 +4,7 @@
 import { ref, onMounted } from "vue";
 import { api, getSession, CATEGORY_LABEL } from "../api";
 import { go, fetchData } from "../ui";
+import Icon from "./Icon.vue";
 
 const counts = ref({});
 const q = ref("");
@@ -34,8 +35,9 @@ const CARDS = [
   <div class="categories">
     <a v-for="c in CARDS" :key="c.code" :href="c.href" :class="['category', c.code.toLowerCase()]">
       <strong>{{ CATEGORY_LABEL[c.code] }}</strong>
-      <span class="count">{{ counts[c.code] ? `판매중 ${counts[c.code]}권` : "판매중 교재 없음" }}</span>
       <small class="muted">{{ c.desc }}</small>
+      <span class="count">{{ counts[c.code] || 0 }}<small>권 판매중</small></span>
+      <span class="go"><Icon name="arrow" /></span>
     </a>
   </div>
 </template>
