@@ -3,6 +3,7 @@
 import { ref, onMounted, onBeforeUnmount, watch } from "vue";
 import { api } from "../api";
 import { ui } from "../ui";
+import Icon from "./Icon.vue";
 
 const count = ref(0);
 let timer;
@@ -24,6 +25,6 @@ watch(() => ui.route.path, refresh);
 
 <template>
   <a href="#/notifications" class="bell" :aria-label="`알림 ${count}개 안 읽음`">
-    🔔<span v-if="count" class="bell-count">{{ count > 99 ? "99+" : count }}</span>
+    <Icon name="bell" :size="20" /><span v-if="count" class="bell-count">{{ count > 99 ? "99+" : count }}</span>
   </a>
 </template>

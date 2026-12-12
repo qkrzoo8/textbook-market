@@ -12,6 +12,7 @@ import AdminPanel from "./components/AdminPanel.vue";
 import CollegePicker from "./components/CollegePicker.vue";
 import CategoryPicker from "./components/CategoryPicker.vue";
 import NotificationBell from "./components/NotificationBell.vue";
+import Icon from "./components/Icon.vue";
 import NotificationList from "./components/NotificationList.vue";
 import MyFavorites from "./components/MyFavorites.vue";
 import AccountPage from "./components/AccountPage.vue";
@@ -72,29 +73,40 @@ function logout() {
 <template>
   <a class="skip" href="#main" @click.prevent="focusMain">본문으로 건너뛰기</a>
   <div v-if="ui.busy || ui.loading" class="busy-bar" role="progressbar" aria-label="처리 중"></div>
-  <header class="topbar">
-    <div class="inner">
-      <a class="brand" href="#/">📚 책다리 <small>중고 교재 거래</small></a>
-      <nav>
-        <a href="#/" :class="{ on: ['home', 'colleges', 'list'].includes(view.name) }">교재 찾기</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#/"><span class="brand-mark"><Icon name="book" :size="20" /></span>책다리</a>
+      <nav aria-label="주 메뉴">
+        <a href="#/" :class="{ on: ['home', 'colleges', 'list'].includes(view.name) }"><Icon name="grid" />교재 찾기</a>
         <template v-if="user">
-          <a href="#/sell" :class="{ on: view.name === 'form' }">판매 등록</a>
-          <a href="#/my/listings" :class="{ on: view.name === 'myListings' }">내 판매</a>
-          <a href="#/my/requests" :class="{ on: view.name === 'myRequests' }">내 구매 요청</a>
-          <a href="#/my/favorites" :class="{ on: view.name === 'myFavorites' }">찜</a>
-          <a v-if="user.role === 'ADMIN'" href="#/admin" :class="{ on: view.name === 'admin' }">관리자</a>
+          <a href="#/sell" :class="{ on: view.name === 'form' }"><Icon name="plus" />판매 등록</a>
+          <a href="#/my/listings" :class="{ on: view.name === 'myListings' }"><Icon name="tag" />내 판매</a>
+          <a href="#/my/requests" :class="{ on: view.name === 'myRequests' }"><Icon name="bag" />내 구매 요청</a>
+          <a href="#/my/favorites" :class="{ on: view.name === 'myFavorites' }"><Icon name="heart" />찜</a>
+          <a v-if="user.role === 'ADMIN'" href="#/admin" :class="{ on: view.name === 'admin' }"><Icon name="shield" />관리자</a>
         </template>
       </nav>
-      <div class="who">
-        <template v-if="user">
-          <NotificationBell :key="user.id" />
-          <a href="#/me" class="me-link">{{ user.name }}<em v-if="user.role === 'ADMIN'"> · 관리자</em></a>
-          <button class="secondary small" @click="logout">로그아웃</button>
-        </template>
-        <a v-else href="#/login" class="button small">로그인 / 회원가입</a>
+      <div v-if="user" class="side-foot">
+        <a href="#/me" :class="{ on: view.name === 'account' }"><Icon name="user" />내 정보</a>
+        <button class="plain" @click="logout"><Icon name="logout" />로그아웃</button>
       </div>
-    </div>
-  </header>
+      <p v-else class="side-foot muted"><small>중고 교재 거래<br />선배 교재, 후배에게</small></p>
+    </aside>
+
+    <div class="column">
+      <header class="top">
+        <p class="hello">{{ user ? `안녕하세요, ${user.name}님!` : "책다리에 오신 걸 환영해요" }}</p>
+        <div class="top-actions">
+          <template v-if="user">
+            <a href="#/sell" class="button pill"><Icon name="plus" :size="16" />판매 등록</a>
+            <NotificationBell :key="user.id" />
+            <a href="#/me" class="me-link avatar" :title="user.name"
+              >{{ user.name.slice(0, 1) }}<span class="sr-only">{{ user.name }}</span><em v-if="user.role === 'ADMIN'" class="sr-only"> · 관리자</em></a
+            >
+          </template>
+          <a v-else href="#/login" class="button pill">로그인 / 회원가입</a>
+        </div>
+      </header>
 
   <main id="main" tabindex="-1" ref="mainEl">
     <div v-if="ui.message" :role="ui.kind === 'error' ? 'alert' : 'status'" :class="['message', ui.kind]">
@@ -128,4 +140,6 @@ function logout() {
       <p v-else class="card">관리자만 볼 수 있는 화면입니다.</p>
     </template>
   </main>
+    </div>
+  </div>
 </template>
