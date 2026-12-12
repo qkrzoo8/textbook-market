@@ -89,3 +89,51 @@ test("처리 도중 오류: 알림 저장 전에 실패하면 쪽지도 남지 �
   assert.equal(t.count("SELECT COUNT(*) n FROM request_messages"), 0);
   assert.equal(t.count("SELECT COUNT(*) n FROM notifications WHERE type='MESSAGE'"), 0);
 });
+
+const inbox = (who) => t.call("GET", "/me/messages", { token: who.token });
+const unread = async (who) => (await t.call("GET", "/me/messages/unread-count", { token: who.token })).body.count;
+
+test("쪽지함: 구매자·판매자 모두에게 대화가 보이고, 상대 이름·마지막 쪽지·역할이 나온다", async () => {
+  await send(buyer, "첫 쪽지");
+  await send(seller, "답장입니다");
+  const b = (await inbox(buyer)).body;
+  assert.equal(b.length, 1);
+  assert.equal(b[0].role, "BUYER");
+  assert.equal(b[0].otherName, "판매자");
+  assert.equal(b[0].listing.title, "쪽지 테스트 교재");
+  assert.deepEqual(b[0].lastMessage && [b[0].lastMessage.body, b[0].lastMessage.mine], ["답장입니다", false]);
+  const s = (await inbox(seller)).body;
+  assert.equal(s[0].role, "SELLER");
+  assert.equal(s[0].otherName, "구매자");
+  assert.equal((await inbox(other)).body.length, 0, "제삼자에게는 남의 대화가 보이지 않는다");
+});
+
+test("쪽지함: 안 읽은 수는 상대가 보낸 것만 세고, 대화를 열면 0이 된다", async () => {
+  await send(buyer, "하나");
+  await send(buyer, "둘");
+  assert.equal(await unread(buyer), 0, "내가 보낸 쪽지는 안 읽은 수에 들어가지 않는다");
+  assert.equal(await unread(seller), 2);
+  assert.equal((await inbox(seller)).body[0].unread, 2);
+  await list(seller);
+  assert.equal(await unread(seller), 0);
+  await send(buyer, "셋");
+  assert.equal(await unread(seller), 1, "연 뒤에 온 쪽지만 다시 센다");
+  await send(seller, "답장");
+  assert.equal(await unread(seller), 0, "답장을 보내면 그때까지 읽은 것으로 본다");
+});
+
+test("쪽지함: 관리자가 열람해도 당사자의 안 읽은 수는 그대로다", async () => {
+  await send(buyer, "관리자가 보기 전");
+  await list(admin);
+  assert.equal(await unread(seller), 1);
+});
+
+test("쪽지함: 쪽지 없는 끝난 요청은 빠지고, 진행 중 요청은 쪽지가 없어도 보인다", async () => {
+  assert.equal((await inbox(buyer)).body.length, 1, "대기 중 요청은 쪽지 전에도 보인다");
+  await t.call("POST", `/requests/${request.id}/cancel`, { token: buyer.token });
+  assert.equal((await inbox(buyer)).body.length, 0);
+});
+
+test("쪽지함: 로그인하지 않으면 401", async () => {
+  assert.equal((await t.call("GET", "/me/messages")).status, 401);
+});
