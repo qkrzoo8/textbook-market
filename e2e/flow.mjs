@@ -82,6 +82,16 @@ try {
   await shot(seller, "04b_쪽지");
   step("쪽지 주고받기");
 
+  // 3-2. 구매자 쪽지함: 사이드바에 안 읽은 수, 대화를 열면 사라짐
+  await buyer.goto(B + "#/");
+  await buyer.waitForSelector("a[href='#/messages'] .nav-count");
+  await buyer.click("a[href='#/messages']");
+  await buyer.click(".convo.unread");
+  await buyer.waitForSelector(".inbox-chat .bubble:has-text('네 좋아요')");
+  await buyer.waitForFunction(() => !document.querySelector("a[href='#/messages'] .nav-count"), null, { timeout: 35000 });
+  await shot(buyer, "04c_쪽지함");
+  step("쪽지함에서 안 읽은 쪽지 확인");
+
   // 4. 예약된 책에는 다른 구매자가 요청할 수 없음
   const other = await session("buyer@book.test");
   await other.goto(seller.url());
@@ -92,7 +102,7 @@ try {
   // 5. 거래 완료 → 후기
   await seller.click("button:has-text('거래 완료')");
   await seller.waitForSelector("text=종료된 거래입니다");
-  await buyer.reload();
+  await buyer.goto(seller.url());
   await buyer.waitForSelector("text=후기 남기기");
   await buyer.click("button:has-text('후기 남기기')");
   await buyer.waitForSelector("text=남긴 평점");
