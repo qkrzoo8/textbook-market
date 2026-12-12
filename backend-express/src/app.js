@@ -290,6 +290,8 @@ export function createApp({ db, jwtSecret, tokenTtl, clock, log = false, kakaoKe
   });
 
   // ---------- 쪽지 ----------
+  api.get("/me/messages", (req, res) => res.json(messages.inbox(auth.currentUser(req))));
+  api.get("/me/messages/unread-count", (req, res) => res.json({ count: messages.unreadCount(auth.currentUser(req)) }));
   api.get("/requests/:id/messages", (req, res) =>
     res.json(messages.list(idParam(req.params.id), auth.currentUser(req))),
   );

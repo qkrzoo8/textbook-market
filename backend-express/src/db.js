@@ -147,6 +147,14 @@ CREATE TABLE IF NOT EXISTS request_messages (
 );
 CREATE INDEX IF NOT EXISTS ix_request_messages ON request_messages(request_id, id);
 
+-- 쪽지 읽음 기록: 대화(요청)마다 사용자가 마지막으로 본 쪽지 id. 쪽지함의 안 읽은 수에 쓴다
+CREATE TABLE IF NOT EXISTS request_message_reads (
+  request_id    INTEGER NOT NULL REFERENCES purchase_requests(id),
+  user_id       INTEGER NOT NULL REFERENCES users(id),
+  last_read_id  INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (request_id, user_id)
+);
+
 -- 교재 사진: 판매글당 최대 5장. 파일 대신 DB(BLOB)에 넣어 글 삭제·백업과 한 번에 처리한다
 CREATE TABLE IF NOT EXISTS listing_photos (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
