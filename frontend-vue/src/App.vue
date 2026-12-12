@@ -12,6 +12,8 @@ import AdminPanel from "./components/AdminPanel.vue";
 import CollegePicker from "./components/CollegePicker.vue";
 import CategoryPicker from "./components/CategoryPicker.vue";
 import NotificationBell from "./components/NotificationBell.vue";
+import InboxLink from "./components/InboxLink.vue";
+import InboxPage from "./components/InboxPage.vue";
 import Icon from "./components/Icon.vue";
 import NotificationList from "./components/NotificationList.vue";
 import MyFavorites from "./components/MyFavorites.vue";
@@ -37,6 +39,7 @@ const view = computed(() => {
   if (a === "my" && b === "favorites") return { name: "myFavorites" };
   if (a === "admin") return { name: "admin" };
   if (a === "notifications") return { name: "notifications" };
+  if (a === "messages") return { name: "inbox", id: b ? Number(b) : undefined };
   if (a === "me") return { name: "account" };
   if (a === "users" && b) return { name: "seller", id: Number(b) };
   return { name: "notFound" };
@@ -53,13 +56,14 @@ const TITLES = {
   myRequests: "내 구매 요청",
   myFavorites: "찜한 교재",
   notifications: "알림",
+  inbox: "쪽지함",
   account: "내 정보",
   admin: "관리자",
   seller: "판매자 후기",
   notFound: "없는 페이지",
 };
 watchEffect(() => (document.title = `${TITLES[view.value.name] || "책다리"} | 책다리`));
-const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications", "account"].includes(view.value.name));
+const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications", "account", "inbox"].includes(view.value.name));
 
 // 위쪽 경로 표시: 교재 찾기 › 전공 › 공과대학
 const collegeNames = ref({});
@@ -111,6 +115,7 @@ function logout() {
           <a href="#/sell" :class="{ on: view.name === 'form' }"><Icon name="plus" />판매 등록</a>
           <a href="#/my/listings" :class="{ on: view.name === 'myListings' }"><Icon name="tag" />내 판매</a>
           <a href="#/my/requests" :class="{ on: view.name === 'myRequests' }"><Icon name="bag" />내 구매 요청</a>
+          <InboxLink :key="user.id" />
           <a href="#/my/favorites" :class="{ on: view.name === 'myFavorites' }"><Icon name="heart" />찜</a>
           <a v-if="user.role === 'ADMIN'" href="#/admin" :class="{ on: view.name === 'admin' }"><Icon name="shield" />관리자</a>
         </template>
@@ -164,6 +169,7 @@ function logout() {
       <ListingForm v-else-if="view.name === 'form'" :id="view.id" :key="view.id || 'new'" />
       <SellerReviews v-else-if="view.name === 'seller'" :id="view.id" :key="view.id" />
       <NotificationList v-else-if="view.name === 'notifications'" />
+      <InboxPage v-else-if="view.name === 'inbox'" :id="view.id" />
       <AccountPage v-else-if="view.name === 'account'" :key="user.id" />
       <MyFavorites v-else-if="view.name === 'myFavorites'" />
       <MyListings v-else-if="view.name === 'myListings'" />

@@ -92,6 +92,8 @@ export const api = {
   cancel: (rid) => request(`/requests/${rid}/cancel`, { method: "POST" }),
   notifications: (unreadOnly = false) => request(`/me/notifications${unreadOnly ? "?unread=1" : ""}`),
   unreadCount: () => request("/me/notifications/unread-count"),
+  inbox: () => request("/me/messages"),
+  messageUnreadCount: () => request("/me/messages/unread-count"),
   readNotification: (nid) => request(`/me/notifications/${nid}/read`, { method: "POST" }),
   readAllNotifications: () => request("/me/notifications/read-all", { method: "POST" }),
   favorite: (id) => request(`/listings/${id}/favorite`, { method: "PUT" }),

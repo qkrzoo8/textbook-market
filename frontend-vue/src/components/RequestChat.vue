@@ -5,6 +5,8 @@ import { api, when } from "../api";
 import { ui, run } from "../ui";
 
 const props = defineProps({ requestId: { type: Number, required: true } });
+// 불러올 때마다 알려서, 쪽지함이 안 읽은 수를 다시 셀 수 있게 한다
+const emit = defineEmits(["loaded"]);
 const items = ref([]);
 const canSend = ref(false);
 const loaded = ref(false);
@@ -17,6 +19,7 @@ async function load() {
   items.value = r.items;
   canSend.value = r.canSend;
   loaded.value = true;
+  emit("loaded");
   if (grew) {
     await nextTick();
     if (box.value) box.value.scrollTop = box.value.scrollHeight;
