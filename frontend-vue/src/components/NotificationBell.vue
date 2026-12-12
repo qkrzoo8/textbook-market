@@ -24,7 +24,7 @@ watch(() => ui.route.path, refresh);
 </script>
 
 <template>
-  <a href="#/notifications" class="bell" :aria-label="`알림 ${count}개 안 읽음`">
-    <Icon name="bell" :size="20" /><span v-if="count" class="bell-count">{{ count > 99 ? "99+" : count }}</span>
+  <a href="#/notifications" :class="['bell', { on: ui.route.parts[0] === 'notifications' }]" :aria-label="`알림 ${count}개 안 읽음`">
+    <Icon name="bell" />알림<span v-if="count" class="bell-count">{{ count > 99 ? "99+" : count }}</span>
   </a>
 </template>

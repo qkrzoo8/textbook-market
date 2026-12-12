@@ -89,7 +89,6 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
 </script>
 
 <template>
-  <p><a href="javascript:history.back()">← 뒤로</a></p>
   <div v-if="listing" class="grid">
     <section class="card">
       <div class="row">
@@ -130,9 +129,9 @@ const accepted = computed(() => requests.value.find((r) => r.status === "ACCEPTE
       <dl class="facts">
         <dt>구분</dt>
         <dd>
-          <a v-if="listing.category === 'GENERAL'" href="#/all/GENERAL" class="chip">교양</a>
+          <a v-if="listing.category === 'GENERAL'" href="#/all/GENERAL" class="chip general">교양</a>
           <template v-else>
-            <span v-if="listing.category" class="chip">{{ CATEGORY_LABEL[listing.category] }}</span>
+            <span v-if="listing.category" :class="['chip', listing.category.toLowerCase()]">{{ CATEGORY_LABEL[listing.category] }}</span>
             <a v-if="listing.college" :href="`#/c/${listing.college.code}/${listing.category || ''}`">{{ listing.college.name }}</a>
             <small v-if="listing.department" class="muted"> {{ listing.department }}</small>
           </template>

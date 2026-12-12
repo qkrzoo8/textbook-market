@@ -28,11 +28,6 @@ const base = computed(() => (props.college ? `/c/${props.college}` : "/all"));
 const tabs = computed(() =>
   Object.entries(CATEGORY_LABEL).filter(([k]) => !props.college || k !== "GENERAL"),
 );
-const back = computed(() =>
-  props.college
-    ? { href: `#/k/${props.category || "MAJOR"}`, label: "← 단과대학 선택" }
-    : { href: "#/", label: "← 교양 · 전공 · 일반선택" },
-);
 const heading = computed(() => {
   if (props.college) return collegeInfo.value?.name || props.college;
   return props.category ? `${CATEGORY_LABEL[props.category]} 교재` : "전체 교재";
@@ -85,7 +80,6 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
 
 <template>
   <section class="hero">
-    <p><a :href="back.href">{{ back.label }}</a></p>
     <h1>{{ heading }}</h1>
     <div class="tabs" role="tablist" aria-label="구분">
       <button v-if="!college" role="tab" :aria-selected="!category" :class="['tab', { active: !category }]" @click="tab('')">전체</button>
@@ -157,7 +151,7 @@ const tab = (cat) => go(cat ? `${base.value}/${cat}` : base.value);
       <h3>{{ l.title }}</h3>
       <p class="muted">
         <small>
-          <span v-if="l.category" class="chip">{{ CATEGORY_LABEL[l.category] }}</span>
+          <span v-if="l.category" :class="['chip', l.category.toLowerCase()]">{{ CATEGORY_LABEL[l.category] }}</span>
           {{ [l.college && !college ? l.college.name : "", l.department, l.course].filter(Boolean).join(" · ") }}
         </small>
       </p>

@@ -1,6 +1,6 @@
 <script setup>
-import { ref, computed, watchEffect } from "vue";
-import { getSession, onSessionChange, clearSession } from "./api";
+import { ref, computed, watchEffect, onMounted } from "vue";
+import { api, getSession, onSessionChange, clearSession, CATEGORY_LABEL } from "./api";
 import { ui, go, notify } from "./ui";
 import AuthPanel from "./components/AuthPanel.vue";
 import ListingList from "./components/ListingList.vue";
@@ -61,6 +61,30 @@ const TITLES = {
 watchEffect(() => (document.title = `${TITLES[view.value.name] || "책다리"} | 책다리`));
 const needsLogin = computed(() => ["form", "myListings", "myRequests", "myFavorites", "admin", "notifications", "account"].includes(view.value.name));
 
+// 위쪽 경로 표시: 교재 찾기 › 전공 › 공과대학
+const collegeNames = ref({});
+onMounted(async () => {
+  const list = await api.colleges().catch(() => []);
+  collegeNames.value = Object.fromEntries(list.map((c) => [c.code, c.name]));
+});
+const crumbs = computed(() => {
+  const v = view.value;
+  const find = { label: "교재 찾기", href: "#/" };
+  if (v.name === "home") return [find];
+  if (v.name === "colleges") return [find, { label: CATEGORY_LABEL[v.category], href: `#/k/${v.category}` }];
+  if (v.name === "list") {
+    const c = [find];
+    if (v.category) c.push({ label: CATEGORY_LABEL[v.category] || "전체", href: v.category === "GENERAL" ? "#/all/GENERAL" : `#/k/${v.category}` });
+    if (v.college) c.push({ label: collegeNames.value[v.college] || v.college, href: `#/c/${v.college}/${v.category || ""}` });
+    if (!v.category && !v.college) c.push({ label: "전체", href: "#/all" });
+    return c;
+  }
+  if (v.name === "detail") return [find, { label: "교재 상세", href: location.hash }];
+  return [{ label: TITLES[v.name] || "책다리", href: location.hash }];
+});
+const subOn = (code) => ["colleges", "list"].includes(view.value.name) && view.value.category === code;
+const back = () => (history.length > 1 ? history.back() : go("/"));
+
 const mainEl = ref(null);
 const focusMain = () => mainEl.value?.focus();
 function logout() {
@@ -75,9 +99,14 @@ function logout() {
   <div v-if="ui.busy || ui.loading" class="busy-bar" role="progressbar" aria-label="처리 중"></div>
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="#/"><span class="brand-mark"><Icon name="book" :size="20" /></span>책다리</a>
+      <a class="brand" href="#/"><span class="brand-mark"><Icon name="book" :size="18" /></span>책다리</a>
       <nav aria-label="주 메뉴">
-        <a href="#/" :class="{ on: ['home', 'colleges', 'list'].includes(view.name) }"><Icon name="grid" />교재 찾기</a>
+        <a href="#/" :class="{ on: view.name === 'home' }"><Icon name="home" />교재 찾기</a>
+        <div class="sub">
+          <a href="#/all/GENERAL" :class="{ on: subOn('GENERAL') }">교양</a>
+          <a href="#/k/MAJOR" :class="{ on: subOn('MAJOR') }">전공</a>
+          <a href="#/k/ELECTIVE" :class="{ on: subOn('ELECTIVE') }">일반선택</a>
+        </div>
         <template v-if="user">
           <a href="#/sell" :class="{ on: view.name === 'form' }"><Icon name="plus" />판매 등록</a>
           <a href="#/my/listings" :class="{ on: view.name === 'myListings' }"><Icon name="tag" />내 판매</a>
@@ -86,25 +115,33 @@ function logout() {
           <a v-if="user.role === 'ADMIN'" href="#/admin" :class="{ on: view.name === 'admin' }"><Icon name="shield" />관리자</a>
         </template>
       </nav>
-      <div v-if="user" class="side-foot">
-        <a href="#/me" :class="{ on: view.name === 'account' }"><Icon name="user" />내 정보</a>
-        <button class="plain" @click="logout"><Icon name="logout" />로그아웃</button>
+      <div class="side-foot">
+        <template v-if="user">
+          <NotificationBell :key="user.id" />
+          <div class="profile">
+            <span class="avatar" aria-hidden="true">{{ user.name.slice(0, 1) }}</span>
+            <a href="#/me" class="me-link"
+              ><strong>{{ user.name }}<em v-if="user.role === 'ADMIN'"> · 관리자</em></strong><small>{{ user.email }}</small></a
+            >
+            <button class="icon-btn" @click="logout" aria-label="로그아웃" title="로그아웃"><Icon name="logout" /></button>
+          </div>
+        </template>
+        <p v-else class="muted"><small>중고 교재 거래<br />선배 교재, 후배에게</small></p>
       </div>
-      <p v-else class="side-foot muted"><small>중고 교재 거래<br />선배 교재, 후배에게</small></p>
     </aside>
 
     <div class="column">
       <header class="top">
-        <p class="hello">{{ user ? `안녕하세요, ${user.name}님!` : "책다리에 오신 걸 환영해요" }}</p>
-        <div class="top-actions">
-          <template v-if="user">
-            <a href="#/sell" class="button pill"><Icon name="plus" :size="16" />판매 등록</a>
-            <NotificationBell :key="user.id" />
-            <a href="#/me" class="me-link avatar" :title="user.name"
-              >{{ user.name.slice(0, 1) }}<span class="sr-only">{{ user.name }}</span><em v-if="user.role === 'ADMIN'" class="sr-only"> · 관리자</em></a
-            >
+        <nav class="crumbs" aria-label="현재 위치">
+          <button v-if="view.name !== 'home'" class="icon-btn" @click="back" aria-label="뒤로"><Icon name="back" /></button>
+          <template v-for="(c, i) in crumbs" :key="i">
+            <Icon v-if="i" name="chevron" :size="14" class="sep" />
+            <a :href="c.href" :aria-current="i === crumbs.length - 1 ? 'page' : undefined"><Icon v-if="!i" name="folder" :size="16" />{{ c.label }}</a>
           </template>
-          <a v-else href="#/login" class="button pill">로그인 / 회원가입</a>
+        </nav>
+        <div class="top-actions">
+          <a v-if="user" href="#/sell" class="button dark"><Icon name="plus" :size="16" />판매 등록</a>
+          <a v-else href="#/login" class="button dark">로그인 / 회원가입</a>
         </div>
       </header>
 
