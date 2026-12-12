@@ -41,11 +41,11 @@
 | 핵심 흐름 | 판매 등록·수정·삭제·판매 중지, 구매 요청·취소, 수락·거절, 예약 해제, 거래 완료, 진행 기록(이력) |
 | 분류·조회 | 교양/전공/일반선택 → (전공·일반선택만) 전북대 단과대학 16개 + 공통, 학과·과목(대표 과목 358개), 검색, 가격 범위, 정렬, 페이지 |
 | 신뢰 | 거래 완료 후 후기·판매자 평점, 신고 → 관리자 처리 |
-| 거래 소통 | 구매 요청별 쪽지(구매자↔판매자, 알림), 교재 사진(최대 5장, 책 상태 확인), 실제 표지 찾기(카카오 책 검색 → Google Books) |
+| 거래 소통 | 구매 요청별 쪽지(구매자↔판매자, 알림)와 사이드바 쪽지함(대화 모음, 안 읽은 수), 교재 사진(최대 5장, 책 상태 확인), 실제 표지 찾기(카카오 책 검색 → Google Books) |
 | 편의 | 알림(요청·수락·거절·완료·가격 인하·쪽지 등), 찜, 링크 복사, 내 정보(이름·비밀번호 변경) |
 | 관리 | 관리자 현황 통계, 신고함, 판매글 숨김, 회원 정지 |
 | 보안·일관성 | scrypt 비밀번호 해시, JWT, 서버 권한 검사, 트랜잭션, 중복 요청 방지, 로그인 시도 제한 |
-| 검증·운영 | API 자동화 테스트 127개, 실제 브라우저 흐름 테스트, GitHub Actions, JCloud 배포 스크립트 |
+| 검증·운영 | API 자동화 테스트 132개, 실제 브라우저 흐름 테스트, GitHub Actions, JCloud 배포 스크립트 |
 
 ### 구현하지 않은 기능
 
@@ -127,6 +127,7 @@ erDiagram
     users ||--o{ favorites : "찜"
     listings ||--o{ favorites : "찜됨"
     purchase_requests ||--o{ request_messages : "쪽지"
+    purchase_requests ||--o{ request_message_reads : "읽음 기록"
     listings ||--o{ listing_photos : "사진"
 ```
 
@@ -141,6 +142,7 @@ erDiagram
 | idempotency_keys | (user_id, key) PK — 같은 등록 요청 재전송 방지 |
 | colleges / courses | 단과대학, 과목(단과대학·구분·학과·과목명 UNIQUE) |
 | request_messages | 요청별 쪽지, body 1~500자 CHECK |
+| request_message_reads | 요청·사용자별 마지막으로 읽은 쪽지 id (쪽지함 안 읽은 수) |
 | listing_photos | 사진 BLOB, mime jpeg·png·webp CHECK (글당 5장은 트랜잭션 안에서 검사) |
 | notifications, favorites, login_failures | 알림, 찜((user_id, listing_id) PK), 로그인 실패 기록 |
 
@@ -155,7 +157,8 @@ erDiagram
 | POST | `/api/listings/:id/requests` | 구매 요청 |
 | POST | `/api/requests/:id/accept` · `reject` · `cancel` | 수락·거절·취소 |
 | POST | `/api/listings/:id/release` · `complete` · `withdraw` | 예약 해제·거래 완료·판매 중지 |
-| GET·POST | `/api/requests/:id/messages` | 쪽지 목록·보내기 |
+| GET·POST | `/api/requests/:id/messages` | 쪽지 목록(열면 읽음 기록)·보내기 |
+| GET | `/api/me/messages`, `/api/me/messages/unread-count` | 쪽지함 대화 목록, 안 읽은 쪽지 수 |
 | POST·DELETE·GET | `/api/listings/:id/photos`, `/api/photos/:id` | 사진 올리기(본문에 파일)·삭제·보기 |
 | GET·POST | `/api/books/search`, `/api/listings/:id/cover` | 표지 찾기, 고른 표지를 사진으로 저장 |
 | POST | `/api/requests/:id/review`, `/api/listings/:id/reports` | 후기, 신고 |
@@ -214,7 +217,7 @@ erDiagram
 | `frontend-vue/vite.config.js` | 그대로 재사용 | `/api` 프록시 |
 | `market.js`, `reports.js`, `reviews.js`, `admin.js`, `courses.js`, `favorites.js`, `notifications.js`, `messages.js`, `photos.js`, `books.js`, `idempotency.js`, `throttle.js`, `failpoints.js`, `db.js` | 새로 작성 | 업무 규칙, 상태 전이, 트랜잭션, 부가 기능 |
 | `frontend-vue/src/components/*` (24개), `ui.js`, `image.js` | 새로 작성 | 게시판 단일 화면 → 구분·단과대학·목록·상세·등록·관리자 등 |
-| `test/*` (17개 파일, 127개), `e2e/flow.mjs` | 새로 작성 | 과제 2는 교수님 제공 검사 프로그램만 사용 |
+| `test/*` (17개 파일, 132개), `e2e/flow.mjs` | 새로 작성 | 과제 2는 교수님 제공 검사 프로그램만 사용 |
 
 ### 3-4. 개발 중 해결한 문제
 
@@ -232,7 +235,7 @@ erDiagram
 
 ### 4-1. 자동화 테스트
 
-`npm test`는 테스트마다 메모리 DB로 서버를 새로 띄우고 실제 HTTP 요청을 보내 응답과 **DB에 남은 값**을 함께 확인합니다. 총 **127개, 전부 통과**(약 7초). GitHub Actions에서도 푸시마다 Node 22·24로 린트·테스트·빌드를 실행합니다.
+`npm test`는 테스트마다 메모리 DB로 서버를 새로 띄우고 실제 HTTP 요청을 보내 응답과 **DB에 남은 값**을 함께 확인합니다. 총 **132개, 전부 통과**(약 7초). GitHub Actions에서도 푸시마다 Node 22·24로 린트·테스트·빌드를 실행합니다.
 
 | 범주 | 준비 상태 | 수행 동작 | 예상 결과 | 실제 |
 | --- | --- | --- | --- | --- |
@@ -258,6 +261,8 @@ erDiagram
 | 처리 도중 오류 | 신고 1건 | 신고 처리 중 강제 오류 | 신고 `OPEN`·글 공개 유지 | 통과 |
 | 쪽지 | 대기 요청 1건 | 제삼자 읽기·보내기, 관리자 보내기 | 403 (관리자는 읽기만), 쪽지 그대로 | 통과 |
 | 쪽지 | 거래 완료·취소된 요청 | 쪽지 보내기 | 409 | 통과 |
+| 쪽지함 | 구매자가 쪽지 2개 보냄 | 판매자 안 읽은 수 → 대화 열기 → 새 쪽지 → 답장 | 2 → 0 → 1 → 0, 내가 보낸 건 안 셈 | 통과 |
+| 쪽지함 | 쪽지 1개 | 관리자가 열람 / 제삼자가 쪽지함 조회 | 당사자 안 읽은 수 그대로 / 남의 대화 0건 | 통과 |
 | 사진 | - | `<script>` 텍스트를 `image/png`로 위장해 업로드 | 415, 저장 0건 | 통과 |
 | 사진 | 사진 0장 | 5MB 초과 1장 / 6장 **동시** 업로드 | 413 / 5장만 저장 | 통과 |
 | 사진 | 예약중 교재 | 판매자 사진 추가·삭제, 구매자 추가 | 409 / 403 | 통과 |
@@ -283,6 +288,7 @@ erDiagram
 | 3 | 구매 요청 후 "요청 취소" 버튼으로 바뀜 | ![](screenshots/03_구매요청.png) |
 | 4 | 판매자 수락 → 예약중, 진행 기록에 자동 거절 표시 | ![](screenshots/04_수락_예약.png) |
 | 4-1 | 예약 후 구매자·판매자가 쪽지로 약속 잡기 | ![](screenshots/04b_쪽지.png) |
+| 4-2 | 구매자 쪽지함: 사이드바 숫자, 대화를 열면 숫자가 사라짐 | ![](screenshots/04c_쪽지함.png) |
 | 5 | 다른 구매자에게는 요청 폼 대신 "예약중" 안내 | ![](screenshots/05_예약중_요청불가.png) |
 | 6 | 거래 완료 후 구매자 후기(별점) | ![](screenshots/06_거래완료_후기.png) |
 | 6-1 | 사진을 붙여 새 교재 등록 → 상세에 사진 | ![](screenshots/06b_사진_등록.png) |

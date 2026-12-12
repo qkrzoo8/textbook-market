@@ -104,7 +104,7 @@ stateDiagram-v2
 - **예약이 풀리면 다시 판매중**: 자동 거절된 다른 구매자는 교재가 다시 `ON_SALE`이 되면 새로 요청할 수 있습니다(이전 요청을 되살리지 않음 — 이미 다른 데 샀을 수 있으므로).
 - **예약 중에는 판매 중지 불가**: 수락한 구매자와의 약속을 판매자가 한 번에 없애지 못하게, 먼저 예약 해제(수락한 요청 → `REJECTED`, 구매자에게 알림)를 거치도록 했습니다.
 - **취소 후 재요청 허용**: "진행 중 요청 1개" 제약은 `PENDING`·`ACCEPTED`에만 거는 부분 UNIQUE 인덱스라, 취소·거절된 요청이 있어도 같은 구매자가 다시 요청할 수 있습니다.
-- **쪽지는 요청 단위**: 판매글 전체가 아니라 구매 요청 하나에 묶어, 그 요청의 구매자와 판매자만 보게 했습니다. 따로 채팅방을 만들지 않아도 "누구와의 대화인가"가 요청으로 정해지고, 권한 검사도 요청의 당사자 확인 하나로 끝납니다. 끝난 요청(완료·거절·취소)에는 새 쪽지를 보낼 수 없고 기록은 남습니다.
+- **쪽지는 요청 단위**: 판매글 전체가 아니라 구매 요청 하나에 묶어, 그 요청의 구매자와 판매자만 보게 했습니다. 따로 채팅방을 만들지 않아도 "누구와의 대화인가"가 요청으로 정해지고, 권한 검사도 요청의 당사자 확인 하나로 끝납니다. 끝난 요청(완료·거절·취소)에는 새 쪽지를 보낼 수 없고 기록은 남습니다. 쪽지함은 이 요청들을 한 화면에 모은 것이고, 안 읽은 수는 `request_message_reads`(요청·사용자별 마지막으로 본 쪽지 id)로 셉니다. 관리자가 열람해도 당사자의 읽음 기록은 바뀌지 않습니다.
 - **사진은 DB(BLOB)에 저장**: 파일로 두면 글 삭제·백업 때 파일과 DB가 어긋날 수 있어, 사진을 DB 행으로 저장했습니다. 글 삭제와 같은 트랜잭션에서 지워지고 `VACUUM INTO` 백업에도 함께 들어갑니다. 대신 용량을 아끼려고 화면에서 긴 변 1600px JPEG로 줄여 올립니다(보통 수백 KB).
 - **사진 형식은 내용으로 판단**: `Content-Type`이나 파일 이름은 바꿔 보낼 수 있으므로 파일 앞부분(JPEG `FF D8 FF`, PNG 시그니처, `RIFF….WEBP`)을 보고 판단하고, 응답에는 저장한 형식과 `nosniff`를 붙입니다.
 - **표지는 서버가 정해진 곳에서만 내려받음**: 화면이 보낸 주소를 서버가 그대로 요청하면 내부 주소(`127.0.0.1` 등)를 대신 읽게 만드는 공격(SSRF)이 가능합니다. 그래서 카카오·Google 이미지 서버 몇 곳의 https 주소만 받고, 리다이렉트로 다른 곳에 도착하면 버리며, 받은 파일도 사진과 똑같이 5MB·형식 검사를 거칩니다. 권한·상태 검사는 내려받기 **전에** 해서, 판매자가 아니면 외부 요청 자체가 일어나지 않습니다.
@@ -171,6 +171,7 @@ erDiagram
     listings ||--o{ reports : "신고됨"
     purchase_requests ||--o| reviews : "후기"
     purchase_requests ||--o{ request_messages : "쪽지"
+    purchase_requests ||--o{ request_message_reads : "읽음 기록"
     users ||--o{ request_messages : "보냄"
     listings ||--o{ listing_photos : "사진"
     users ||--o{ reports : "신고"
@@ -338,7 +339,9 @@ erDiagram
 | GET | `/api/photos/:id` | - | 사진 보기 (숨김 글의 사진은 404) |
 | GET | `/api/books/search?q=` | 필요 | 표지 찾기 (카카오 → Google Books) → `{source, items}` |
 | POST | `/api/listings/:id/cover` | 필요 | 고른 표지를 사진으로 저장 `{url}` |
-| GET | `/api/requests/:id/messages` | 필요 | 쪽지 목록 (당사자·관리자) → `{items, canSend}` |
+| GET | `/api/me/messages` | 필요 | 쪽지함: 내가 참여한 대화(상대·마지막 쪽지·안 읽은 수) |
+| GET | `/api/me/messages/unread-count` | 필요 | 안 읽은 쪽지 수 (사이드바 숫자) |
+| GET | `/api/requests/:id/messages` | 필요 | 쪽지 목록 (당사자·관리자) → `{items, canSend}`. 당사자가 열면 읽음 기록 |
 | POST | `/api/requests/:id/messages` | 필요 | 쪽지 보내기 `{body}` |
 | POST | `/api/requests/:id/review` | 필요 | 거래 후기 `{rating 1~5, comment}` |
 | GET | `/api/users/:id/reviews` | - | 판매자가 받은 후기·평균 평점 |
